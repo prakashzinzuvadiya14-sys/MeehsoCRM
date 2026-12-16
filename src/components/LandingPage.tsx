@@ -9,6 +9,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  PackageCheck,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -46,6 +47,76 @@ function GoogleMark() {
     </svg>
   );
 }
+
+interface ResilientImageProps {
+  src: string;
+  alt: string;
+  fallbackTitle: string;
+  className?: string;
+  eager?: boolean;
+}
+
+function ResilientImage({
+  src,
+  alt,
+  fallbackTitle,
+  className = '',
+  eager = false,
+}: ResilientImageProps) {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <div
+        className={`w-full h-full bg-gradient-to-br from-slate-100 via-rose-50/40 to-slate-200 flex flex-col items-center justify-center p-6 text-center ${className}`}
+      >
+        <PackageCheck className="w-8 h-8 text-[#8B1E5C] mb-2" aria-hidden="true" />
+        <span className="text-xs font-semibold text-slate-700">{fallbackTitle}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      loading={eager ? 'eager' : 'lazy'}
+      onError={() => setHasError(true)}
+      className={`w-full h-full object-cover ${className}`}
+    />
+  );
+}
+
+const OPERATIONS_HIGHLIGHTS = [
+  {
+    id: 'dispatch',
+    kicker: 'Order Lifecycle Accuracy',
+    title: 'Track Every Dispatch, Return & RTO Without Duplicate Rows',
+    description:
+      'Meesho CSV and Excel exports often repeat Sub Order entries across status updates. MeeshoLedger deduplicates strictly on Sub Order No and SKU so Delivered, Shipped, Ready to Ship, Cancelled, Customer Return, and RTO counts stay exact.',
+    image: '/src/assets/images/ecommerce_dispatch_fulfillment_1797413474497.jpg',
+    alt: 'Stacked e-commerce courier shipping boxes and neatly wrapped apparel packages on a sunlit limestone packing table',
+  },
+  {
+    id: 'settlement',
+    kicker: 'Multi-Tab Financial Audit',
+    title: 'Reconcile Bank Payouts, Hold Balances, Ads & Platform Fees',
+    description:
+      'Upload multi-tab Meesho payment spreadsheets once. Separate settled payouts already received in your bank from on-hold dues while automatically subtracting campaign Ads Cost (with GST) and recovery charges.',
+    image: '/src/assets/images/seller_financial_ledger_1797413471675.jpg',
+    alt: 'Minimalist seller desk with aluminum laptop and linen-bound accounting ledger beside a matte pen in soft daylight',
+  },
+  {
+    id: 'inventory',
+    kicker: 'SKU Costing & Cloud History',
+    title: 'Save Unit COGS per SKU & Compare Day, Week, or Month Growth',
+    description:
+      'Store your supplier procurement cost per SKU inside Cloud Firestore, isolate profitable versus loss-making catalog items, filter by custom dates, and export clean Excel workbooks anytime.',
+    image: '/src/assets/images/cloud_inventory_archive_1797413475591.jpg',
+    alt: 'Bright modern apparel fulfillment studio with organized birch shelving, folded garments, and kraft storage boxes',
+  },
+] as const;
 
 const CAPABILITIES = [
   {
@@ -168,9 +239,9 @@ export function LandingPage({
   const shouldReduceMotion = useReducedMotion();
 
   const navLinks = [
+    { href: '#operations', label: 'Operations' },
     { href: '#capabilities', label: 'Capabilities' },
     { href: '#reconciliation', label: 'Workflow' },
-    { href: '#calculations', label: 'Supported Sheets' },
     { href: '#access', label: 'Access' },
   ];
 
@@ -381,27 +452,101 @@ export function LandingPage({
               </div>
             </motion.div>
 
-            {/* Right Focal Visual: Profit Calculation Architecture (Zero Mock Numbers) */}
+            {/* Right Focal Visual: Generated Editorial Seller Studio Image */}
             <motion.div
               initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6"
             >
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-sm space-y-6">
-                <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-[#8B1E5C]/10 text-[#8B1E5C] flex items-center justify-center shrink-0">
-                      <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                        How Your Actual Profit Is Calculated
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Reconciled strictly from your uploaded Meesho sheets
-                      </p>
-                    </div>
+              <figure className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                  <ResilientImage
+                    src="/src/assets/images/hero_seller_workspace_1797413473215.jpg"
+                    alt="Meesho seller workspace with laptop, neatly packed courier orders, and folded textile stock ready for reconciliation"
+                    fallbackTitle="Seller Operations & Reconciliation Desk"
+                    eager
+                  />
+                </div>
+                <figcaption className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+                  <span>From packed seller dispatches to exact bank reconciliation</span>
+                  <span className="font-medium text-slate-700 shrink-0">Orders + Payments</span>
+                </figcaption>
+              </figure>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* New Section: Visual Seller Operations Showcase */}
+        <section id="operations" className="border-t border-slate-200 bg-white py-14 lg:py-20">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-sm font-semibold text-[#8B1E5C]">
+                Built for Real Seller Operations
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+                Clarity across dispatch volume, settlement holds, and unit economics.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600">
+                Built specifically for Meesho sellers tired of manual spreadsheet lookups across
+                orders, customer returns, RTO deductions, and campaign ads invoices.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {OPERATIONS_HIGHLIGHTS.map((item) => (
+                <article
+                  key={item.id}
+                  className="bg-[#F8F9FA] border border-slate-200 rounded-2xl overflow-hidden flex flex-col"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-200">
+                    <ResilientImage
+                      src={item.image}
+                      alt={item.alt}
+                      fallbackTitle={item.title}
+                      className="transition-transform duration-500 hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="p-6 flex-1 flex flex-col space-y-2.5">
+                    <span className="text-xs font-semibold text-[#8B1E5C]">{item.kicker}</span>
+                    <h3 className="text-lg font-bold text-slate-900 leading-snug">{item.title}</h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Capabilities & Profit Formula Section */}
+        <section id="capabilities" className="border-t border-slate-200 py-14 lg:py-20">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-5 space-y-3">
+                <p className="text-sm font-semibold text-[#8B1E5C]">
+                  Built for Meesho Calculations
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+                  Every order status, hold payment, and hidden charge reconciled in one ledger.
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600">
+                  Meesho splits settlements across order tabs, ads invoices, and recovery sheets.
+                  MeeshoLedger brings them together cleanly without double counting.
+                </p>
+              </div>
+
+              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+                <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+                  <div className="w-9 h-9 rounded-lg bg-[#8B1E5C]/10 text-[#8B1E5C] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      How Your Actual Profit Is Calculated
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Reconciled strictly from your uploaded Meesho sheets
+                    </p>
                   </div>
                 </div>
 
@@ -412,9 +557,7 @@ export function LandingPage({
                       className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono text-xs text-slate-400">
-                          0{idx + 1}
-                        </span>
+                        <span className="font-mono text-xs text-slate-400">0{idx + 1}</span>
                         <span className={`text-sm font-semibold ${row.tone}`}>{row.label}</span>
                       </div>
                       <span className="text-xs text-slate-500 pl-6 sm:pl-0 sm:text-right">
@@ -424,44 +567,23 @@ export function LandingPage({
                   ))}
                 </div>
 
-                <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-medium text-slate-500">Output Formula</div>
-                    <div className="text-sm font-bold text-emerald-800 mt-0.5">
-                      True Net Bank Profit & Per-SKU Margin
-                    </div>
-                  </div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-emerald-800">
+                    Result: True Net Bank Profit & Per-SKU Margin
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-600">
                     <Database className="w-3.5 h-3.5 text-[#8B1E5C]" aria-hidden="true" />
                     <span>Stored per seller in Cloud Firestore</span>
-                  </div>
+                  </span>
                 </div>
               </div>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* Capabilities Bento Grid */}
-        <section id="capabilities" className="border-t border-slate-200 bg-white py-14 lg:py-20">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-sm font-semibold text-[#8B1E5C]">
-                Built for Meesho Calculations
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-                Every order status, hold payment, and hidden charge reconciled in one ledger.
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600">
-                Meesho splits settlements across order tabs, ads invoices, and recovery sheets.
-                MeeshoLedger brings them together cleanly without double counting.
-              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
               {CAPABILITIES.map((item) => (
                 <div
                   key={item.number}
-                  className={`${item.span} bg-[#F8F9FA] border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-5`}
+                  className={`${item.span} bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-5`}
                 >
                   <div className="space-y-3">
                     <span className="font-mono text-xs font-semibold text-[#8B1E5C]">
@@ -470,7 +592,7 @@ export function LandingPage({
                     <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
                     <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
                   </div>
-                  <div className="pt-3 border-t border-slate-200/80 text-xs font-medium text-slate-700 flex items-center gap-2">
+                  <div className="pt-3 border-t border-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
                     <span>{item.highlight}</span>
                   </div>
@@ -481,7 +603,7 @@ export function LandingPage({
         </section>
 
         {/* Workflow + Supported Sheets */}
-        <section id="reconciliation" className="py-14 lg:py-20 border-t border-slate-200">
+        <section id="reconciliation" className="bg-white py-14 lg:py-20 border-t border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-2">
@@ -497,7 +619,7 @@ export function LandingPage({
                 {RECONCILIATION_STEPS.map((item) => (
                   <div
                     key={item.step}
-                    className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5"
+                    className="bg-[#F8F9FA] border border-slate-200 rounded-xl p-5 space-y-1.5"
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="font-mono text-xs font-bold text-[#8B1E5C]">
@@ -514,8 +636,8 @@ export function LandingPage({
             </div>
 
             <div id="calculations" className="lg:col-span-7 space-y-4">
-              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-                <div className="px-5 sm:px-6 py-4 border-b border-slate-200">
+              <div className="bg-[#F8F9FA] border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 bg-white border-b border-slate-200">
                   <h3 className="text-base font-bold text-slate-900">
                     Supported Workbook Tabs & Calculations
                   </h3>
@@ -524,7 +646,7 @@ export function LandingPage({
                   </p>
                 </div>
 
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-200">
                   {WORKBOOK_SPECS.map((spec) => (
                     <div
                       key={spec.sheet}
@@ -545,19 +667,19 @@ export function LandingPage({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="bg-[#F8F9FA] border border-slate-200 rounded-xl p-4">
                   <div className="text-xs font-semibold text-slate-900">Granular Filters</div>
                   <p className="text-xs text-slate-600 mt-1">
                     Day, Week, Month, Custom Date Range, SKU, and Order Status filters.
                   </p>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="bg-[#F8F9FA] border border-slate-200 rounded-xl p-4">
                   <div className="text-xs font-semibold text-slate-900">Cloud Database Tables</div>
                   <p className="text-xs text-slate-600 mt-1">
                     Each order, payment, ad deduction, charge, and batch is stored in Firestore.
                   </p>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="bg-[#F8F9FA] border border-slate-200 rounded-xl p-4">
                   <div className="text-xs font-semibold text-slate-900">One-Click Downloads</div>
                   <p className="text-xs text-slate-600 mt-1">
                     Export filtered orders, SKU profitability tables, or full multi-tab Excel workbooks.
@@ -569,7 +691,7 @@ export function LandingPage({
         </section>
 
         {/* Mandatory Google Auth Access Gate Callout */}
-        <section id="access" className="pb-14 lg:pb-20">
+        <section id="access" className="py-14 lg:py-20 border-t border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="bg-[#0F172A] text-white rounded-2xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <div className="space-y-3 max-w-2xl">
