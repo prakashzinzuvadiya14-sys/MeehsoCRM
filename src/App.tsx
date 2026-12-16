@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   BarChart3,
@@ -63,13 +64,18 @@ import {
   reconcileOrdersAndPayments,
 } from './utils/reconciliation';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AccessRestrictedView } from './components/AccessRestrictedView';
+import { LandingPage } from './components/LandingPage';
+import { PageLoader } from './components/PageLoader';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { OrdersLedgerView } from './components/OrdersLedgerView';
 import { PaymentsChargesView, type PaymentsSubTab } from './components/PaymentsChargesView';
 import { SkuPerformanceView } from './components/SkuPerformanceView';
 import { UploadWorkspaceView, type ImportMode } from './components/UploadWorkspaceView';
+import { isAllowedSellerEmail } from './utils/authAccess';
 
 type NavTab = 'overview' | 'orders' | 'payments' | 'skus' | 'uploads';
+type AppScreen = 'landing' | 'crm';
 
 const LOCAL_WORKSPACE_KEY = 'meesho_ledger_workspace_v2';
 const LOCAL_BATCHES_KEY = 'meesho_ledger_batches_v2';
@@ -121,6 +127,7 @@ function loadLocalBatches(): SavedBatchSummary[] {
 
 function MeeshoLedgerApp() {
   const [workspace, setWorkspace] = useState<StoredWorkspace>(() => loadInitialWorkspace());
+  const [screen, setScreen] = useState<AppScreen>('landing');
   const [activeNav, setActiveNav] = useState<NavTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -137,11 +144,15 @@ function MeeshoLedgerApp() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [minLoaderElapsed, setMinLoaderElapsed] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [cloudNotice, setCloudNotice] = useState<string | null>(null);
   const [cloudBatches, setCloudBatches] = useState<SavedBatchSummary[]>([]);
   const [localBatches, setLocalBatches] = useState<SavedBatchSummary[]>(() => loadLocalBatches());
+
+  const isAuthorizedSeller = Boolean(user && isAllowedSellerEmail(user.email));
 
   useEffect(() => {
     try {
@@ -160,15 +171,25 @@ function MeeshoLedgerApp() {
   }, [localBatches]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setMinLoaderElapsed(true);
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      if (!nextUser || !isAllowedSellerEmail(nextUser.email)) {
+        setScreen('landing');
+      }
     });
     return unsubscribe;
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user?.uid) {
+    if (!authReady || !user?.uid || !isAllowedSellerEmail(user.email)) {
       setCloudBatches([]);
       return;
     }
@@ -270,15 +291,23 @@ function MeeshoLedgerApp() {
 
   const handleSignIn = async () => {
     setAuthError(null);
+    setIsSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const credential = await signInWithPopup(auth, googleProvider);
+      if (isAllowedSellerEmail(credential.user.email)) {
+        setScreen('crm');
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Google sign-in was cancelled.');
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setScreen('landing');
+    setMobileNavOpen(false);
   };
 
   const handleUpdateSkuCost = (sku: string, productName: string, unitCost: number) => {
@@ -626,11 +655,21 @@ function MeeshoLedgerApp() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setScreen('landing');
+                setMobileNavOpen(false);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <span>View Landing Page</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void handleSignOut()}
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              Sign out
+              <span>Sign out</span>
             </button>
           </div>
         ) : (
@@ -654,7 +693,36 @@ function MeeshoLedgerApp() {
     </div>
   );
 
-  return (
+  const isPageLoading = !authReady || !minLoaderElapsed;
+
+  let content: React.ReactNode;
+  if (!authReady) {
+    content = null;
+  } else if (user && !isAuthorizedSeller) {
+    content = (
+      <AccessRestrictedView
+        signedInEmail={user.email}
+        signedInName={user.displayName}
+        isSwitchingAccount={isSigningIn}
+        onSwitchAccount={() => void handleSignIn()}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  } else if (!isAuthorizedSeller || screen === 'landing') {
+    content = (
+      <LandingPage
+        isAuthenticated={Boolean(user)}
+        isAuthorized={isAuthorizedSeller}
+        userEmail={user?.email}
+        isSigningIn={isSigningIn}
+        authError={authError}
+        onGoogleSignIn={() => void handleSignIn()}
+        onOpenCrm={() => setScreen('crm')}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  } else {
+    content = (
     <div className="min-h-screen bg-[#F8F9FA] text-slate-900 flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
@@ -840,6 +908,16 @@ function MeeshoLedgerApp() {
         </main>
       </div>
     </div>
+    );
+  }
+
+  return (
+    <>
+      {content}
+      <AnimatePresence>
+        {isPageLoading && <PageLoader key="initial-loader" />}
+      </AnimatePresence>
+    </>
   );
 }
 

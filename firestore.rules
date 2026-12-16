@@ -12,12 +12,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAllowedSeller() {
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'prakashzinzuvadiya14@gmail.com',
+          'zinzuvadiyap50@gmail.com'
+        ];
+    }
+
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isAllowedSeller() && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isAllowedSeller() && request.auth.uid == userId;
     }
 
     function isVerifiedOwner(userId) {
