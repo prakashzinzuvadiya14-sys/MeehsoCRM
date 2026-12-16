@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Seller store profile owned by an authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "storeName", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Individual Meesho order row parsed from an uploaded Orders Excel sheet.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "orderDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "catalogId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "packetId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "size": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "listedPrice": {
+          "type": "number"
+        },
+        "discountedPrice": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DELIVERED",
+            "SHIPPED",
+            "READY_TO_SHIP",
+            "CANCELLED",
+            "CUSTOMER_RETURN",
+            "RTO",
+            "EXCHANGE"
+          ]
+        },
+        "rawStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "customerState": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "docId",
+        "ownerId",
+        "orderId",
+        "orderDate",
+        "productName",
+        "sku",
+        "quantity",
+        "listedPrice",
+        "discountedPrice",
+        "status",
+        "rawStatus",
+        "updatedAt"
+      ]
+    },
+    "OrderPaymentRecord": {
+      "title": "OrderPaymentRecord",
+      "description": "Individual Meesho order payment/settlement row parsed from the Order Payments Excel tab.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "productName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "orderDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "liveOrderStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "saleAmount": {
+          "type": "number"
+        },
+        "shippingCharge": {
+          "type": "number"
+        },
+        "returnShippingCharge": {
+          "type": "number"
+        },
+        "commissionAndTax": {
+          "type": "number"
+        },
+        "claimsAndRecovery": {
+          "type": "number"
+        },
+        "settlementAmount": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["RECEIVED", "ON_HOLD", "DEDUCTED"]
+        },
+        "rawPaymentStatus": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "docId",
+        "ownerId",
+        "orderId",
+        "sku",
+        "saleAmount",
+        "shippingCharge",
+        "returnShippingCharge",
+        "commissionAndTax",
+        "claimsAndRecovery",
+        "settlementAmount",
+        "paymentStatus",
+        "rawPaymentStatus",
+        "updatedAt"
+      ]
+    },
+    "AdsChargeRecord": {
+      "title": "AdsChargeRecord",
+      "description": "Individual Ads Cost row parsed from the Ads Cost Excel tab.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "campaignName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "adType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "gstAmount": {
+          "type": "number"
+        },
+        "totalDeduction": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "docId",
+        "ownerId",
+        "date",
+        "campaignName",
+        "adType",
+        "amount",
+        "gstAmount",
+        "totalDeduction",
+        "updatedAt"
+      ]
+    },
+    "PlatformChargeRecord": {
+      "title": "PlatformChargeRecord",
+      "description": "Individual Platform Charge, penalty, or claim credit row parsed from the Platform Charges Excel tab.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "chargeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "docId",
+        "ownerId",
+        "date",
+        "chargeType",
+        "amount",
+        "updatedAt"
+      ]
+    },
+    "ReconciliationBatch": {
+      "title": "ReconciliationBatch",
+      "description": "Saved Excel upload summary and financial reconciliation snapshot for a seller.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ordersFileName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "paymentsFileName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "dateFrom": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "dateTo": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "totalOrders": {
+          "type": "number"
+        },
+        "deliveredOrders": {
+          "type": "number"
+        },
+        "returnedOrders": {
+          "type": "number"
+        },
+        "rtoOrders": {
+          "type": "number"
+        },
+        "cancelledOrders": {
+          "type": "number"
+        },
+        "paymentReceived": {
+          "type": "number"
+        },
+        "paymentOnHold": {
+          "type": "number"
+        },
+        "adsCharges": {
+          "type": "number"
+        },
+        "platformCharges": {
+          "type": "number"
+        },
+        "netBankPayout": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "label",
+        "ordersFileName",
+        "paymentsFileName",
+        "dateFrom",
+        "dateTo",
+        "totalOrders",
+        "deliveredOrders",
+        "returnedOrders",
+        "rtoOrders",
+        "cancelledOrders",
+        "paymentReceived",
+        "paymentOnHold",
+        "adsCharges",
+        "platformCharges",
+        "netBankPayout",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SkuCostEntry": {
+      "title": "SkuCostEntry",
+      "description": "Seller procurement unit cost (COGS) per SKU for net profit calculation.",
+      "type": "object",
+      "properties": {
+        "skuKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "productName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["skuKey", "ownerId", "sku", "unitCost", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private seller profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/orders/{orderDocId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Uploaded Meesho Orders Excel sheet rows stored per seller."
+    },
+    "/users/{userId}/orderPayments/{paymentDocId}": {
+      "schema": { "$ref": "#/entities/OrderPaymentRecord" },
+      "description": "Uploaded Meesho Payment Excel order-level settlement rows stored per seller."
+    },
+    "/users/{userId}/adsCharges/{adsDocId}": {
+      "schema": { "$ref": "#/entities/AdsChargeRecord" },
+      "description": "Uploaded Meesho Ads Cost Excel tab rows stored per seller."
+    },
+    "/users/{userId}/platformCharges/{chargeDocId}": {
+      "schema": { "$ref": "#/entities/PlatformChargeRecord" },
+      "description": "Uploaded Meesho Platform Charges / Claims Excel tab rows stored per seller."
+    },
+    "/users/{userId}/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/ReconciliationBatch" },
+      "description": "Saved Meesho Excel reconciliation batch summaries owned by the seller."
+    },
+    "/users/{userId}/skuCosts/{skuKey}": {
+      "schema": { "$ref": "#/entities/SkuCostEntry" },
+      "description": "Per-SKU manufacturing or procurement cost entries owned by the seller."
+    }
+  }
+}

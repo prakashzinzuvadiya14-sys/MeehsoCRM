@@ -1,0 +1,8 @@
+{
+  "name": "MeeshoLedger CRM",
+  "description": "Meesho seller CRM for Excel order reconciliation, payment tracking (received vs on-hold), ads and platform charges analysis, and day/week/month/custom order growth.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,432 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'storeName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'storeName', 'email', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.storeName is string
+        && data.storeName.size() >= 1
+        && data.storeName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 150))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderRecord(data, userId, orderDocId) {
+      return data.keys().hasAll([
+          'docId', 'ownerId', 'orderId', 'orderDate', 'productName', 'sku',
+          'quantity', 'listedPrice', 'discountedPrice', 'status', 'rawStatus', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'docId', 'ownerId', 'orderId', 'orderDate', 'catalogId', 'packetId',
+          'productName', 'sku', 'size', 'quantity', 'listedPrice', 'discountedPrice',
+          'status', 'rawStatus', 'customerState', 'updatedAt'
+        ])
+        && data.docId == orderDocId
+        && isValidId(data.docId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 120
+        && data.orderDate is string && data.orderDate.size() >= 1 && data.orderDate.size() <= 20
+        && (!('catalogId' in data) || (data.catalogId is string && data.catalogId.size() <= 80))
+        && (!('packetId' in data) || (data.packetId is string && data.packetId.size() <= 120))
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 240
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 120
+        && (!('size' in data) || (data.size is string && data.size.size() <= 60))
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 100000
+        && data.listedPrice is number && data.listedPrice >= 0 && data.listedPrice <= 10000000
+        && data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= 10000000
+        && data.status in ['DELIVERED', 'SHIPPED', 'READY_TO_SHIP', 'CANCELLED', 'CUSTOMER_RETURN', 'RTO', 'EXCHANGE']
+        && data.rawStatus is string && data.rawStatus.size() <= 80
+        && (!('customerState' in data) || (data.customerState is string && data.customerState.size() <= 80))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderPaymentRecord(data, userId, paymentDocId) {
+      return data.keys().hasAll([
+          'docId', 'ownerId', 'orderId', 'sku', 'saleAmount', 'shippingCharge',
+          'returnShippingCharge', 'commissionAndTax', 'claimsAndRecovery',
+          'settlementAmount', 'paymentStatus', 'rawPaymentStatus', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'docId', 'ownerId', 'orderId', 'sku', 'productName', 'orderDate',
+          'paymentDate', 'transactionId', 'liveOrderStatus', 'saleAmount',
+          'shippingCharge', 'returnShippingCharge', 'commissionAndTax',
+          'claimsAndRecovery', 'settlementAmount', 'paymentStatus',
+          'rawPaymentStatus', 'updatedAt'
+        ])
+        && data.docId == paymentDocId
+        && isValidId(data.docId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 120
+        && data.sku is string && data.sku.size() <= 120
+        && (!('productName' in data) || (data.productName is string && data.productName.size() <= 240))
+        && (!('orderDate' in data) || (data.orderDate is string && data.orderDate.size() <= 20))
+        && (!('paymentDate' in data) || (data.paymentDate is string && data.paymentDate.size() <= 20))
+        && (!('transactionId' in data) || (data.transactionId is string && data.transactionId.size() <= 120))
+        && (!('liveOrderStatus' in data) || (data.liveOrderStatus is string && data.liveOrderStatus.size() <= 80))
+        && data.saleAmount is number
+        && data.shippingCharge is number && data.shippingCharge >= 0
+        && data.returnShippingCharge is number && data.returnShippingCharge >= 0
+        && data.commissionAndTax is number && data.commissionAndTax >= 0
+        && data.claimsAndRecovery is number
+        && data.settlementAmount is number
+        && data.paymentStatus in ['RECEIVED', 'ON_HOLD', 'DEDUCTED']
+        && data.rawPaymentStatus is string && data.rawPaymentStatus.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdsChargeRecord(data, userId, adsDocId) {
+      return data.keys().hasAll([
+          'docId', 'ownerId', 'date', 'campaignName', 'adType',
+          'amount', 'gstAmount', 'totalDeduction', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'docId', 'ownerId', 'date', 'campaignName', 'adType',
+          'amount', 'gstAmount', 'totalDeduction', 'updatedAt'
+        ])
+        && data.docId == adsDocId
+        && isValidId(data.docId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.campaignName is string && data.campaignName.size() >= 1 && data.campaignName.size() <= 180
+        && data.adType is string && data.adType.size() <= 80
+        && data.amount is number && data.amount >= 0
+        && data.gstAmount is number && data.gstAmount >= 0
+        && data.totalDeduction is number && data.totalDeduction >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformChargeRecord(data, userId, chargeDocId) {
+      return data.keys().hasAll(['docId', 'ownerId', 'date', 'chargeType', 'amount', 'updatedAt'])
+        && data.keys().hasOnly(['docId', 'ownerId', 'date', 'chargeType', 'orderId', 'amount', 'description', 'updatedAt'])
+        && data.docId == chargeDocId
+        && isValidId(data.docId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.chargeType is string && data.chargeType.size() >= 1 && data.chargeType.size() <= 140
+        && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 120))
+        && data.amount is number
+        && (!('description' in data) || (data.description is string && data.description.size() <= 240))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReconciliationBatch(data, userId, batchId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'ordersFileName', 'paymentsFileName',
+          'dateFrom', 'dateTo', 'totalOrders', 'deliveredOrders',
+          'returnedOrders', 'rtoOrders', 'cancelledOrders',
+          'paymentReceived', 'paymentOnHold', 'adsCharges',
+          'platformCharges', 'netBankPayout', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'ordersFileName', 'paymentsFileName',
+          'dateFrom', 'dateTo', 'totalOrders', 'deliveredOrders',
+          'returnedOrders', 'rtoOrders', 'cancelledOrders',
+          'paymentReceived', 'paymentOnHold', 'adsCharges',
+          'platformCharges', 'netBankPayout', 'createdAt', 'updatedAt'
+        ])
+        && data.id == batchId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.ordersFileName is string && data.ordersFileName.size() <= 180
+        && data.paymentsFileName is string && data.paymentsFileName.size() <= 180
+        && data.dateFrom is string && data.dateFrom.size() <= 20
+        && data.dateTo is string && data.dateTo.size() <= 20
+        && data.totalOrders is number && data.totalOrders >= 0
+        && data.deliveredOrders is number && data.deliveredOrders >= 0
+        && data.returnedOrders is number && data.returnedOrders >= 0
+        && data.rtoOrders is number && data.rtoOrders >= 0
+        && data.cancelledOrders is number && data.cancelledOrders >= 0
+        && data.paymentReceived is number
+        && data.paymentOnHold is number && data.paymentOnHold >= 0
+        && data.adsCharges is number && data.adsCharges >= 0
+        && data.platformCharges is number
+        && data.netBankPayout is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSkuCostEntry(data, userId, skuKey) {
+      return data.keys().hasAll(['skuKey', 'ownerId', 'sku', 'unitCost', 'updatedAt'])
+        && data.keys().hasOnly(['skuKey', 'ownerId', 'sku', 'productName', 'unitCost', 'updatedAt'])
+        && data.skuKey == skuKey
+        && isValidId(data.skuKey)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 120
+        && (!('productName' in data) || (data.productName is string && data.productName.size() <= 180))
+        && data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    // Seller private profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'email', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Uploaded Meesho Orders Excel table rows
+      match /orders/{orderDocId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderDocId)
+          && isValidOrderRecord(incoming(), userId, orderDocId)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderDocId)
+          && isValidOrderRecord(incoming(), userId, orderDocId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().docId == existing().docId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderId', 'orderDate', 'catalogId', 'packetId', 'productName', 'sku', 'size',
+            'quantity', 'listedPrice', 'discountedPrice', 'status', 'rawStatus', 'customerState', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(orderDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Uploaded Meesho Order Payments Excel table rows
+      match /orderPayments/{paymentDocId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(paymentDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(paymentDocId)
+          && isValidOrderPaymentRecord(incoming(), userId, paymentDocId)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(paymentDocId)
+          && isValidOrderPaymentRecord(incoming(), userId, paymentDocId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().docId == existing().docId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderId', 'sku', 'productName', 'orderDate', 'paymentDate',
+            'transactionId', 'liveOrderStatus', 'saleAmount', 'shippingCharge',
+            'returnShippingCharge', 'commissionAndTax', 'claimsAndRecovery',
+            'settlementAmount', 'paymentStatus', 'rawPaymentStatus', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(paymentDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Uploaded Meesho Ads Cost Excel tab rows
+      match /adsCharges/{adsDocId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(adsDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(adsDocId)
+          && isValidAdsChargeRecord(incoming(), userId, adsDocId)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(adsDocId)
+          && isValidAdsChargeRecord(incoming(), userId, adsDocId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().docId == existing().docId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'campaignName', 'adType', 'amount', 'gstAmount', 'totalDeduction', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(adsDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Uploaded Meesho Platform Charges Excel tab rows
+      match /platformCharges/{chargeDocId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chargeDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chargeDocId)
+          && isValidPlatformChargeRecord(incoming(), userId, chargeDocId)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chargeDocId)
+          && isValidPlatformChargeRecord(incoming(), userId, chargeDocId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().docId == existing().docId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'chargeType', 'orderId', 'amount', 'description', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chargeDocId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Saved Meesho Excel reconciliation batches
+      match /batches/{batchId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(batchId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isValidReconciliationBatch(incoming(), userId, batchId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isValidReconciliationBatch(incoming(), userId, batchId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(batchId)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Per-SKU procurement unit costs (COGS)
+      match /skuCosts/{skuKey} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && isValidSkuCostEntry(incoming(), userId, skuKey)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && isValidSkuCostEntry(incoming(), userId, skuKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().skuKey == existing().skuKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'productName', 'unitCost', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+    }
+  }
+}
