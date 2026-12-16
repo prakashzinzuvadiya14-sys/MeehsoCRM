@@ -30,7 +30,9 @@ export function PageLoader({ label = 'Preparing MeeshoLedger CRM...' }: PageLoad
           >
             M
           </span>
-          <span className="text-xl font-bold tracking-tight text-slate-900">MeeshoLedger</span>
+          <span className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            MeeshoLedger
+          </span>
         </motion.div>
 
         <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">

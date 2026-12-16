@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import {
   ArrowRight,
   Check,
   CheckCircle2,
   Database,
   FileSpreadsheet,
+  Layers,
   Lock,
   LogOut,
   Menu,
@@ -225,6 +226,8 @@ const PROFIT_FORMULA_ROWS = [
   },
 ] as const;
 
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+
 export function LandingPage({
   isAuthenticated,
   isAuthorized,
@@ -237,6 +240,12 @@ export function LandingPage({
 }: LandingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
 
   const navLinks = [
     { href: '#operations', label: 'Operations' },
@@ -248,25 +257,29 @@ export function LandingPage({
   const renderPrimaryAction = (fullWidth = false) => {
     if (isAuthenticated && isAuthorized) {
       return (
-        <button
+        <motion.button
           type="button"
+          whileHover={shouldReduceMotion ? undefined : { y: -1.5 }}
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
           onClick={onOpenCrm}
-          className={`inline-flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-[#8B1E5C] hover:bg-[#73174B] rounded-xl transition-colors whitespace-nowrap ${
+          className={`inline-flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-[#8B1E5C] hover:bg-[#73174B] rounded-xl shadow-sm transition-colors whitespace-nowrap ${
             fullWidth ? 'w-full' : ''
           }`}
         >
           <span>Open CRM Workspace</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        </motion.button>
       );
     }
 
     return (
-      <button
+      <motion.button
         type="button"
         disabled={isSigningIn}
+        whileHover={shouldReduceMotion ? undefined : { y: -1.5 }}
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
         onClick={onGoogleSignIn}
-        className={`inline-flex items-center justify-center gap-3 px-5 py-3 text-sm font-semibold text-white bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 rounded-xl shadow-xs transition-colors whitespace-nowrap ${
+        className={`inline-flex items-center justify-center gap-3 px-5 py-3 text-sm font-semibold text-white bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 rounded-xl shadow-sm transition-colors whitespace-nowrap ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -274,22 +287,22 @@ export function LandingPage({
           <GoogleMark />
         </span>
         <span>{isSigningIn ? 'Signing in...' : 'Continue with Google'}</span>
-      </button>
+      </motion.button>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-900 flex flex-col">
-      {/* 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+    <div className="min-h-screen bg-[#F8F9FA] text-slate-900 flex flex-col overflow-x-clip">
+      {/* 3-Zone Top Bar + Scroll Reading Hairline */}
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a
             href="#top"
-            className="flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
             <span
               aria-hidden="true"
-              className="w-8 h-8 rounded-lg bg-[#8B1E5C] text-white text-xs font-bold inline-flex items-center justify-center"
+              className="w-8 h-8 rounded-lg bg-[#8B1E5C] text-white font-sans text-xs font-bold inline-flex items-center justify-center"
             >
               M
             </span>
@@ -354,6 +367,15 @@ export function LandingPage({
           </button>
         </div>
 
+        {/* Scroll Progress Indicator */}
+        {!shouldReduceMotion && (
+          <motion.div
+            aria-hidden="true"
+            style={{ scaleX }}
+            className="h-[2px] bg-[#8B1E5C] origin-left"
+          />
+        )}
+
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
@@ -388,160 +410,299 @@ export function LandingPage({
         )}
       </header>
 
-      <main id="top" className="flex-1">
-        {/* Hero Section */}
-        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <motion.div
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6 space-y-6"
-            >
-              <p className="text-sm font-semibold text-[#8B1E5C]">
-                Meesho Seller Order & Payment Reconciliation CRM
-              </p>
+      <main id="top" className="flex-1 scroll-mt-20">
+        {/* Hero Section with Floating Ambient Depth & Floating Callout Cards */}
+        <section className="relative overflow-hidden">
+          {/* Ambient Drifting Glow Orbs */}
+          {!shouldReduceMotion && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0">
+              <motion.div
+                animate={{ y: [0, -18, 0], x: [0, 12, 0] }}
+                transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute -top-24 -left-20 w-80 h-80 rounded-full bg-[#8B1E5C]/8 blur-3xl"
+              />
+              <motion.div
+                animate={{ y: [0, 20, 0], x: [0, -14, 0] }}
+                transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+                className="absolute top-24 right-0 w-96 h-96 rounded-full bg-rose-200/30 blur-3xl"
+              />
+            </div>
+          )}
 
-              <h1 className="text-[clamp(2.1rem,4vw,3.5rem)] font-bold tracking-tight text-slate-900 leading-[1.08] [text-wrap:balance]">
-                Know your real Meesho profit after returns, ads, and holds.
-              </h1>
+          <div className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6 space-y-6"
+              >
+                <p className="text-sm font-semibold text-[#8B1E5C]">
+                  Meesho Seller Order & Payment Reconciliation CRM
+                </p>
 
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                Upload your Meesho Orders CSV/Excel file and multi-tab Payments workbook.
-                MeeshoLedger removes duplicate Sub Orders, deducts ads and platform charges,
-                and calculates daily, weekly, monthly, and custom profit per SKU.
-              </p>
+                <h1 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-bold tracking-[-0.02em] text-slate-900 leading-[1.06] [text-wrap:balance]">
+                  Know your real Meesho profit after returns, ads, and holds.
+                </h1>
 
-              <div className="space-y-3 pt-1">
-                <div className="flex flex-wrap items-center gap-3">
-                  {renderPrimaryAction(false)}
-                  {isAuthenticated && isAuthorized && userEmail && (
-                    <span className="text-xs text-slate-600">
-                      Signed in as <strong className="font-medium text-slate-900">{userEmail}</strong>
+                <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                  Upload your Meesho Orders CSV/Excel file and multi-tab Payments workbook.
+                  MeeshoLedger removes duplicate Sub Orders, deducts ads and platform charges,
+                  and calculates daily, weekly, monthly, and custom profit per SKU.
+                </p>
+
+                <div className="space-y-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {renderPrimaryAction(false)}
+                    {isAuthenticated && isAuthorized && userEmail && (
+                      <span className="text-xs text-slate-600">
+                        Signed in as{' '}
+                        <strong className="font-medium text-slate-900">{userEmail}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                    <span>
+                      Google Sign-In is required to open the CRM workspace. Access is restricted to
+                      approved seller accounts.
                     </span>
+                  </p>
+
+                  {authError && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg space-y-1.5"
+                    >
+                      <p>{authError}</p>
+                      {authError.includes('Authorized Domains') && (
+                        <p className="text-rose-700">
+                          Open{' '}
+                          <a
+                            href="https://console.firebase.google.com/project/abiding-digit-54cnq/authentication/settings"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold underline hover:text-rose-900"
+                          >
+                            Firebase Console → Authentication → Settings → Authorized domains
+                          </a>{' '}
+                          and add{' '}
+                          <span className="font-mono font-semibold">
+                            {typeof window !== 'undefined' ? window.location.hostname : 'this domain'}
+                          </span>
+                          .
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-500 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span>
-                    Google Sign-In is required to open the CRM workspace. Access is restricted to approved seller accounts.
+                <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                  <span>Sub Order + SKU deduplication</span>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
                   </span>
-                </p>
-
-                {authError && (
-                  <div
-                    role="alert"
-                    className="px-3.5 py-2.5 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg"
-                  >
-                    {authError}
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-                <span>Sub Order + SKU deduplication</span>
-                <span className="text-slate-300" aria-hidden="true">
-                  ·
-                </span>
-                <span>Multi-tab Excel parsing</span>
-                <span className="text-slate-300" aria-hidden="true">
-                  ·
-                </span>
-                <span>Cloud Firestore persistence</span>
-              </div>
-            </motion.div>
-
-            {/* Right Focal Visual: Generated Editorial Seller Studio Image */}
-            <motion.div
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6"
-            >
-              <figure className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                  <ResilientImage
-                    src="/src/assets/images/hero_seller_workspace_1797413473215.jpg"
-                    alt="Meesho seller workspace with laptop, neatly packed courier orders, and folded textile stock ready for reconciliation"
-                    fallbackTitle="Seller Operations & Reconciliation Desk"
-                    eager
-                  />
+                  <span>Multi-tab Excel parsing</span>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>Cloud Firestore persistence</span>
                 </div>
-                <figcaption className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
-                  <span>From packed seller dispatches to exact bank reconciliation</span>
-                  <span className="font-medium text-slate-700 shrink-0">Orders + Payments</span>
-                </figcaption>
-              </figure>
-            </motion.div>
+              </motion.div>
+
+              {/* Right Focal Visual + Floating Functional Callout Cards */}
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.1, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6 relative lg:px-4"
+              >
+                <figure className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-md">
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                    <ResilientImage
+                      src="/src/assets/images/hero_seller_workspace_1797413473215.jpg"
+                      alt="Meesho seller workspace with laptop, neatly packed courier orders, and folded textile stock ready for reconciliation"
+                      fallbackTitle="Seller Operations & Reconciliation Desk"
+                      eager
+                    />
+                  </div>
+                  <figcaption className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+                    <span>From packed seller dispatches to exact bank reconciliation</span>
+                    <span className="font-medium text-slate-700 shrink-0">Orders + Payments</span>
+                  </figcaption>
+                </figure>
+
+                {/* Desktop Floating Card 1 (Top-Left) */}
+                <motion.div
+                  aria-hidden="true"
+                  initial={shouldReduceMotion ? false : { opacity: 0, x: -16 }}
+                  animate={
+                    shouldReduceMotion
+                      ? { opacity: 1, x: 0 }
+                      : { opacity: 1, x: 0, y: [0, -7, 0] }
+                  }
+                  transition={{
+                    opacity: { duration: 0.5, delay: 0.35 },
+                    x: { duration: 0.5, delay: 0.35, ease: EASE_OUT_EXPO },
+                    y: { duration: 5.5, repeat: Infinity, ease: 'easeInOut' },
+                  }}
+                  className="hidden md:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-4 py-3 shadow-lg absolute -top-5 -left-2 lg:-left-4 max-w-[235px]"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#8B1E5C]/10 text-[#8B1E5C] flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      Zero Duplicate Rows
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      Keyed on Sub Order + SKU
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* Desktop Floating Card 2 (Bottom-Right) */}
+                <motion.div
+                  aria-hidden="true"
+                  initial={shouldReduceMotion ? false : { opacity: 0, x: 16 }}
+                  animate={
+                    shouldReduceMotion
+                      ? { opacity: 1, x: 0 }
+                      : { opacity: 1, x: 0, y: [0, 7, 0] }
+                  }
+                  transition={{
+                    opacity: { duration: 0.5, delay: 0.45 },
+                    x: { duration: 0.5, delay: 0.45, ease: EASE_OUT_EXPO },
+                    y: { duration: 6.2, repeat: Infinity, ease: 'easeInOut' },
+                  }}
+                  className="hidden md:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-4 py-3 shadow-lg absolute -bottom-5 -right-2 lg:-right-4 max-w-[250px]"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      Multi-Tab Payout Audit
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      Received, Hold, Ads & Fees
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* Mobile Clean Grid Fallback for Callout Cards */}
+                <div className="grid grid-cols-2 gap-3 mt-4 md:hidden">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-2.5">
+                    <FileSpreadsheet className="w-4 h-4 text-[#8B1E5C] shrink-0" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">Zero Dupes</div>
+                      <div className="text-[11px] text-slate-500 truncate">Sub Order + SKU</div>
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-2.5">
+                    <Layers className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">Multi-Tab</div>
+                      <div className="text-[11px] text-slate-500 truncate">Pay, Ads & Fees</div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
           </div>
         </section>
 
-        {/* New Section: Visual Seller Operations Showcase */}
-        <section id="operations" className="border-t border-slate-200 bg-white py-14 lg:py-20">
+        {/* Visual Seller Operations Showcase */}
+        <section id="operations" className="scroll-mt-16 border-t border-slate-200 bg-white py-14 lg:py-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
-            <div className="max-w-2xl space-y-3">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+              className="max-w-2xl space-y-3"
+            >
               <p className="text-sm font-semibold text-[#8B1E5C]">
                 Built for Real Seller Operations
               </p>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
                 Clarity across dispatch volume, settlement holds, and unit economics.
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
                 Built specifically for Meesho sellers tired of manual spreadsheet lookups across
                 orders, customer returns, RTO deductions, and campaign ads invoices.
               </p>
-            </div>
+            </motion.div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {OPERATIONS_HIGHLIGHTS.map((item) => (
-                <article
+              {OPERATIONS_HIGHLIGHTS.map((item, idx) => (
+                <motion.article
                   key={item.id}
-                  className="bg-[#F8F9FA] border border-slate-200 rounded-2xl overflow-hidden flex flex-col"
+                  initial={shouldReduceMotion ? false : { opacity: 1, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+                  viewport={{ once: true, amount: 'some' }}
+                  transition={{ duration: 0.45, delay: idx * 0.08, ease: EASE_OUT_EXPO }}
+                  className="bg-[#F8F9FA] border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden flex flex-col transition-colors"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-200">
                     <ResilientImage
                       src={item.image}
                       alt={item.alt}
                       fallbackTitle={item.title}
-                      className="transition-transform duration-500 hover:scale-[1.03]"
+                      className="transition-transform duration-500 hover:scale-[1.04]"
                     />
                   </div>
                   <div className="p-6 flex-1 flex flex-col space-y-2.5">
                     <span className="text-xs font-semibold text-[#8B1E5C]">{item.kicker}</span>
-                    <h3 className="text-lg font-bold text-slate-900 leading-snug">{item.title}</h3>
+                    <h3 className="font-display text-lg font-bold text-slate-900 leading-snug">
+                      {item.title}
+                    </h3>
                     <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
           </div>
         </section>
 
         {/* Capabilities & Profit Formula Section */}
-        <section id="capabilities" className="border-t border-slate-200 py-14 lg:py-20">
+        <section id="capabilities" className="scroll-mt-16 border-t border-slate-200 py-14 lg:py-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <div className="lg:col-span-5 space-y-3">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-5 space-y-3"
+              >
                 <p className="text-sm font-semibold text-[#8B1E5C]">
                   Built for Meesho Calculations
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+                <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
                   Every order status, hold payment, and hidden charge reconciled in one ledger.
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600">
                   Meesho splits settlements across order tabs, ads invoices, and recovery sheets.
                   MeeshoLedger brings them together cleanly without double counting.
                 </p>
-              </div>
+              </motion.div>
 
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 1, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.5, delay: 0.06, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs"
+              >
                 <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
                   <div className="w-9 h-9 rounded-lg bg-[#8B1E5C]/10 text-[#8B1E5C] flex items-center justify-center shrink-0">
                     <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="font-display text-base font-bold text-slate-900">
                       How Your Actual Profit Is Calculated
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -552,8 +713,12 @@ export function LandingPage({
 
                 <div className="divide-y divide-slate-100">
                   {PROFIT_FORMULA_ROWS.map((row, idx) => (
-                    <div
+                    <motion.div
                       key={row.label}
+                      initial={shouldReduceMotion ? false : { opacity: 1, x: -8 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true, amount: 'some' }}
+                      transition={{ duration: 0.35, delay: idx * 0.05, ease: EASE_OUT_EXPO }}
                       className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4"
                     >
                       <div className="flex items-center gap-2.5">
@@ -563,7 +728,7 @@ export function LandingPage({
                       <span className="text-xs text-slate-500 pl-6 sm:pl-0 sm:text-right">
                         {row.rule}
                       </span>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
 
@@ -576,49 +741,65 @@ export function LandingPage({
                     <span>Stored per seller in Cloud Firestore</span>
                   </span>
                 </div>
-              </div>
+              </motion.div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
-              {CAPABILITIES.map((item) => (
-                <div
+              {CAPABILITIES.map((item, idx) => (
+                <motion.div
                   key={item.number}
-                  className={`${item.span} bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between gap-5`}
+                  initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+                  viewport={{ once: true, amount: 'some' }}
+                  transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
+                  className={`${item.span} bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-6 flex flex-col justify-between gap-5 transition-colors`}
                 >
                   <div className="space-y-3">
                     <span className="font-mono text-xs font-semibold text-[#8B1E5C]">
                       {item.number}
                     </span>
-                    <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
+                    <h3 className="font-display text-lg font-bold text-slate-900">{item.title}</h3>
                     <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
                   </div>
                   <div className="pt-3 border-t border-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
                     <span>{item.highlight}</span>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           </div>
         </section>
 
         {/* Workflow + Supported Sheets */}
-        <section id="reconciliation" className="bg-white py-14 lg:py-20 border-t border-slate-200">
+        <section id="reconciliation" className="scroll-mt-16 bg-white py-14 lg:py-20 border-t border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5 space-y-6">
-              <div className="space-y-2">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+                className="space-y-2"
+              >
                 <p className="text-sm font-semibold text-[#8B1E5C]">
                   Reconciliation Workflow
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
                   From raw Meesho Excel exports to audit-ready SKU profitability.
                 </h2>
-              </div>
+              </motion.div>
 
               <div className="space-y-5">
-                {RECONCILIATION_STEPS.map((item) => (
-                  <div
+                {RECONCILIATION_STEPS.map((item, idx) => (
+                  <motion.div
                     key={item.step}
+                    initial={shouldReduceMotion ? false : { opacity: 1, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    whileHover={shouldReduceMotion ? undefined : { x: 4 }}
+                    viewport={{ once: true, amount: 'some' }}
+                    transition={{ duration: 0.4, delay: idx * 0.08, ease: EASE_OUT_EXPO }}
                     className="bg-[#F8F9FA] border border-slate-200 rounded-xl p-5 space-y-1.5"
                   >
                     <div className="flex items-center gap-2.5">
@@ -630,15 +811,22 @@ export function LandingPage({
                       </h3>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.detail}</p>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             </div>
 
-            <div id="calculations" className="lg:col-span-7 space-y-4">
+            <motion.div
+              id="calculations"
+              initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+              className="scroll-mt-20 lg:col-span-7 space-y-4"
+            >
               <div className="bg-[#F8F9FA] border border-slate-200 rounded-2xl overflow-hidden">
                 <div className="px-5 sm:px-6 py-4 bg-white border-b border-slate-200">
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="font-display text-base font-bold text-slate-900">
                     Supported Workbook Tabs & Calculations
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -686,20 +874,35 @@ export function LandingPage({
                   </p>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
         {/* Mandatory Google Auth Access Gate Callout */}
-        <section id="access" className="py-14 lg:py-20 border-t border-slate-200">
+        <section id="access" className="scroll-mt-16 py-14 lg:py-20 border-t border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="bg-[#0F172A] text-white rounded-2xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-              <div className="space-y-3 max-w-2xl">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 1, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+              className="relative overflow-hidden bg-[#0F172A] text-white rounded-2xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+            >
+              {!shouldReduceMotion && (
+                <motion.div
+                  aria-hidden="true"
+                  animate={{ x: [0, 24, 0], y: [0, -14, 0] }}
+                  transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+                  className="pointer-events-none absolute -top-16 -right-12 w-72 h-72 rounded-full bg-[#8B1E5C]/30 blur-3xl"
+                />
+              )}
+
+              <div className="relative z-10 space-y-3 max-w-2xl">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold text-rose-300">
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                   <span>Protected Seller Workspace</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight [text-wrap:balance]">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] [text-wrap:balance]">
                   Sign in with your authorized Google account to open MeeshoLedger CRM.
                 </h2>
                 <p className="text-sm text-slate-300 leading-relaxed">
@@ -723,29 +926,33 @@ export function LandingPage({
                 </div>
               </div>
 
-              <div className="shrink-0">
+              <div className="relative z-10 shrink-0">
                 {isAuthenticated && isAuthorized ? (
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={shouldReduceMotion ? undefined : { scale: 1.015 }}
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
                     onClick={onOpenCrm}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-white bg-[#8B1E5C] hover:bg-[#73174B] rounded-xl transition-colors whitespace-nowrap"
                   >
                     <span>Enter CRM Dashboard</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  </motion.button>
                 ) : (
-                  <button
+                  <motion.button
                     type="button"
                     disabled={isSigningIn}
+                    whileHover={shouldReduceMotion ? undefined : { scale: 1.015 }}
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
                     onClick={onGoogleSignIn}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-6 py-3.5 text-sm font-semibold text-slate-900 bg-white hover:bg-slate-100 disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap"
                   >
                     <GoogleMark />
                     <span>{isSigningIn ? 'Signing in...' : 'Sign in with Google'}</span>
-                  </button>
+                  </motion.button>
                 )}
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
       </main>
@@ -760,7 +967,7 @@ export function LandingPage({
             >
               M
             </span>
-            <span>MeeshoLedger</span>
+            <span className="font-display text-sm">MeeshoLedger</span>
             <span className="text-slate-300" aria-hidden="true">
               ·
             </span>
