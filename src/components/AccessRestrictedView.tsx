@@ -6,6 +6,7 @@ interface AccessRestrictedViewProps {
   signedInEmail?: string | null;
   signedInName?: string | null;
   isSwitchingAccount: boolean;
+  authError?: string | null;
   onSwitchAccount: () => void;
   onSignOut: () => void;
 }
@@ -14,6 +15,7 @@ export function AccessRestrictedView({
   signedInEmail,
   signedInName,
   isSwitchingAccount,
+  authError,
   onSwitchAccount,
   onSignOut,
 }: AccessRestrictedViewProps) {
@@ -117,6 +119,15 @@ export function AccessRestrictedView({
               ))}
             </div>
           </div>
+
+          {authError && (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg"
+            >
+              {authError}
+            </div>
+          )}
 
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <button

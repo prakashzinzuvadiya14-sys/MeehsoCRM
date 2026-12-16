@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   BarChart3,
   Database,
@@ -72,7 +79,7 @@ import { OrdersLedgerView } from './components/OrdersLedgerView';
 import { PaymentsChargesView, type PaymentsSubTab } from './components/PaymentsChargesView';
 import { SkuPerformanceView } from './components/SkuPerformanceView';
 import { UploadWorkspaceView, type ImportMode } from './components/UploadWorkspaceView';
-import { isAllowedSellerEmail } from './utils/authAccess';
+import { formatGoogleAuthError, isAllowedSellerEmail } from './utils/authAccess';
 
 type NavTab = 'overview' | 'orders' | 'payments' | 'skus' | 'uploads';
 type AppScreen = 'landing' | 'crm';
@@ -178,6 +185,16 @@ function MeeshoLedgerApp() {
   }, []);
 
   useEffect(() => {
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user && isAllowedSellerEmail(result.user.email)) {
+          setScreen('crm');
+        }
+      })
+      .catch((err) => {
+        setAuthError(formatGoogleAuthError(err, window.location.hostname));
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -298,7 +315,21 @@ function MeeshoLedgerApp() {
         setScreen('crm');
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in was cancelled.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const isTopLevelWindow = typeof window !== 'undefined' && window.self === window.top;
+      if (code === 'auth/popup-blocked' && isTopLevelWindow) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(formatGoogleAuthError(redirectErr, window.location.hostname));
+        }
+      } else {
+        setAuthError(formatGoogleAuthError(err, window.location.hostname));
+      }
     } finally {
       setIsSigningIn(false);
     }
@@ -704,6 +735,7 @@ function MeeshoLedgerApp() {
         signedInEmail={user.email}
         signedInName={user.displayName}
         isSwitchingAccount={isSigningIn}
+        authError={authError}
         onSwitchAccount={() => void handleSignIn()}
         onSignOut={() => void handleSignOut()}
       />

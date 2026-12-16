@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALLOWED_SELLER_EMAILS,
+  formatGoogleAuthError,
   isAllowedSellerEmail,
   normalizeEmail,
 } from './authAccess.ts';
@@ -26,4 +27,19 @@ test('rejects unauthorized, empty, null, or malformed emails', () => {
   assert.equal(isAllowedSellerEmail('   '), false);
   assert.equal(isAllowedSellerEmail(null), false);
   assert.equal(isAllowedSellerEmail(undefined), false);
+});
+
+test('formats Google Auth Firebase error codes cleanly', () => {
+  assert.match(
+    formatGoogleAuthError({ code: 'auth/popup-closed-by-user' }),
+    /popup was closed/i
+  );
+  assert.match(
+    formatGoogleAuthError({ code: 'auth/unauthorized-domain' }, 'example.run.app'),
+    /example\.run\.app/
+  );
+  assert.match(
+    formatGoogleAuthError({ code: 'auth/popup-blocked' }),
+    /blocked/i
+  );
 });
