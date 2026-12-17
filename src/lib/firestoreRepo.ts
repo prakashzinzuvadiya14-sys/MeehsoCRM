@@ -22,6 +22,7 @@ import type {
   OrderStatus,
   PlatformChargeEntry,
   SavedBatchSummary,
+  SkuImageConfig,
 } from '../types/crm';
 import {
   deduplicateOrders,
@@ -35,6 +36,7 @@ import {
   mergePlatformChargesById,
   normalizeSkuKey,
 } from '../utils/reconciliation';
+import { normalizeSkuImageConfig, validateImageDataUrl } from '../utils/skuImage';
 
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const BATCH_CHUNK_SIZE = 400;
@@ -544,5 +546,83 @@ export async function saveCloudSkuCost(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function loadCloudSkuMedia(uid: string): Promise<Record<string, SkuImageConfig>> {
+  if (!uid) return {};
+  const path = `users/${uid}/skuMedia`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'skuMedia'),
+      where('ownerId', '==', uid),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const result: Record<string, SkuImageConfig> = {};
+    for (const d of snap.docs) {
+      const data = d.data();
+      if (typeof data.sku === 'string' && typeof data.imageDataUrl === 'string') {
+        const normalized = normalizeSkuImageConfig(data.sku, {
+          imageDataUrl: data.imageDataUrl,
+          objectFit: data.objectFit === 'contain' ? 'contain' : 'cover',
+          desktop: {
+            width: Number(data.desktopWidth),
+            height: Number(data.desktopHeight),
+          },
+          tablet: {
+            width: Number(data.tabletWidth),
+            height: Number(data.tabletHeight),
+          },
+          mobile: {
+            width: Number(data.mobileWidth),
+            height: Number(data.mobileHeight),
+          },
+        });
+        if (normalized.imageDataUrl) {
+          result[normalized.sku] = normalized;
+        }
+      }
+    }
+    return result;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveCloudSkuMedia(uid: string, config: SkuImageConfig): Promise<void> {
+  const normalized = normalizeSkuImageConfig(config.sku, config);
+  if (!validateImageDataUrl(normalized.imageDataUrl)) {
+    throw new Error('Invalid or oversized SKU product image.');
+  }
+  const skuKey = sanitizeId(normalizeSkuKey(normalized.sku), 'sku');
+  const path = `users/${uid}/skuMedia/${skuKey}`;
+  try {
+    await setDoc(doc(db, 'users', uid, 'skuMedia', skuKey), {
+      skuKey,
+      ownerId: uid,
+      sku: clampString(normalized.sku, 120) || skuKey,
+      imageDataUrl: normalized.imageDataUrl,
+      objectFit: normalized.objectFit,
+      desktopWidth: normalized.desktop.width,
+      desktopHeight: normalized.desktop.height,
+      tabletWidth: normalized.tablet.width,
+      tabletHeight: normalized.tablet.height,
+      mobileWidth: normalized.mobile.width,
+      mobileHeight: normalized.mobile.height,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCloudSkuMedia(uid: string, sku: string): Promise<void> {
+  const skuKey = sanitizeId(normalizeSkuKey(sku), 'sku');
+  const path = `users/${uid}/skuMedia/${skuKey}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'skuMedia', skuKey));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

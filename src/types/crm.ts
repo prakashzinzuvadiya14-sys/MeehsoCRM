@@ -230,3 +230,23 @@ export interface DateRangeFilter {
   startDate: string;
   endDate: string;
 }
+
+export type ScreenSizeBreakpoint = 'mobile' | 'tablet' | 'desktop';
+
+export type ImageFitMode = 'cover' | 'contain';
+
+export interface ImageDimensionBox {
+  width: number;
+  height: number;
+}
+
+export interface SkuImageConfig {
+  sku: string;
+  imageDataUrl: string;
+  objectFit: ImageFitMode;
+  desktop: ImageDimensionBox;
+  tablet: ImageDimensionBox;
+  mobile: ImageDimensionBox;
+  updatedAt?: string;
+}
+

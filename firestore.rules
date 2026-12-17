@@ -222,6 +222,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSkuMediaEntry(data, userId, skuKey) {
+      return data.keys().hasAll([
+          'skuKey', 'ownerId', 'sku', 'imageDataUrl', 'objectFit',
+          'desktopWidth', 'desktopHeight', 'tabletWidth', 'tabletHeight',
+          'mobileWidth', 'mobileHeight', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'skuKey', 'ownerId', 'sku', 'imageDataUrl', 'objectFit',
+          'desktopWidth', 'desktopHeight', 'tabletWidth', 'tabletHeight',
+          'mobileWidth', 'mobileHeight', 'updatedAt'
+        ])
+        && data.skuKey == skuKey
+        && isValidId(data.skuKey)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 120
+        && data.imageDataUrl is string
+        && data.imageDataUrl.size() >= 1
+        && data.imageDataUrl.size() <= 160000
+        && data.imageDataUrl.matches('^data:image/(webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+$')
+        && data.objectFit in ['cover', 'contain']
+        && data.desktopWidth is number && data.desktopWidth >= 32 && data.desktopWidth <= 360
+        && data.desktopHeight is number && data.desktopHeight >= 32 && data.desktopHeight <= 360
+        && data.tabletWidth is number && data.tabletWidth >= 32 && data.tabletWidth <= 320
+        && data.tabletHeight is number && data.tabletHeight >= 32 && data.tabletHeight <= 320
+        && data.mobileWidth is number && data.mobileWidth >= 32 && data.mobileWidth <= 280
+        && data.mobileHeight is number && data.mobileHeight >= 32 && data.mobileHeight <= 280
+        && data.updatedAt is timestamp;
+    }
+
     // Seller private profile (PII isolated strictly to owner)
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -430,6 +461,41 @@ service cloud.firestore {
           && incoming().skuKey == existing().skuKey
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'productName', 'unitCost', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+      }
+
+      // Per-SKU uploaded product photos and screen-size width/height settings
+      match /skuMedia/{skuKey} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && existing().ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && isValidSkuMediaEntry(incoming(), userId, skuKey)
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(skuKey)
+          && isValidSkuMediaEntry(incoming(), userId, skuKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().skuKey == existing().skuKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'imageDataUrl', 'objectFit',
+            'desktopWidth', 'desktopHeight', 'tabletWidth', 'tabletHeight',
+            'mobileWidth', 'mobileHeight', 'updatedAt'
+          ])
           && parentUserExists(userId);
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)

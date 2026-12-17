@@ -462,6 +462,64 @@
         }
       },
       "required": ["skuKey", "ownerId", "sku", "unitCost", "updatedAt"]
+    },
+    "SkuMediaEntry": {
+      "title": "SkuMediaEntry",
+      "description": "Uploaded product photo and per-screen responsive width/height settings for an SKU.",
+      "type": "object",
+      "properties": {
+        "skuKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160000,
+          "pattern": "^data:image/(webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+$"
+        },
+        "objectFit": {
+          "type": "string",
+          "enum": ["cover", "contain"]
+        },
+        "desktopWidth": { "type": "number" },
+        "desktopHeight": { "type": "number" },
+        "tabletWidth": { "type": "number" },
+        "tabletHeight": { "type": "number" },
+        "mobileWidth": { "type": "number" },
+        "mobileHeight": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "skuKey",
+        "ownerId",
+        "sku",
+        "imageDataUrl",
+        "objectFit",
+        "desktopWidth",
+        "desktopHeight",
+        "tabletWidth",
+        "tabletHeight",
+        "mobileWidth",
+        "mobileHeight",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -492,6 +550,10 @@
     "/users/{userId}/skuCosts/{skuKey}": {
       "schema": { "$ref": "#/entities/SkuCostEntry" },
       "description": "Per-SKU manufacturing or procurement cost entries owned by the seller."
+    },
+    "/users/{userId}/skuMedia/{skuKey}": {
+      "schema": { "$ref": "#/entities/SkuMediaEntry" },
+      "description": "Per-SKU product photo and responsive screen-size dimension preferences owned by the seller."
     }
   }
 }

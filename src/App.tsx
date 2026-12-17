@@ -25,14 +25,17 @@ import { auth, googleProvider } from './lib/firebase';
 import {
   clearCloudWorkspaceRecords,
   deleteCloudBatch,
+  deleteCloudSkuMedia,
   ensureSellerProfile,
   loadCloudBatches,
   loadCloudSkuCosts,
+  loadCloudSkuMedia,
   loadCloudWorkspaceRecords,
   persistCloudOrders,
   persistCloudPaymentsWorkbook,
   saveCloudBatch,
   saveCloudSkuCost,
+  saveCloudSkuMedia,
 } from './lib/firestoreRepo';
 import {
   createAttachedOrdersDataset,
@@ -49,6 +52,7 @@ import type {
   PlatformChargeEntry,
   ReconciledOrder,
   SavedBatchSummary,
+  SkuImageConfig,
   SkuPerformance,
   TimeGranularity,
 } from './types/crm';
@@ -93,6 +97,7 @@ interface StoredWorkspace {
   adsCharges: AdsChargeEntry[];
   platformCharges: PlatformChargeEntry[];
   skuCosts: Record<string, number>;
+  skuMedia?: Record<string, SkuImageConfig>;
 }
 
 function loadInitialWorkspace(): StoredWorkspace {
@@ -110,13 +115,14 @@ function loadInitialWorkspace(): StoredWorkspace {
             ? mergePlatformChargesById([], parsed.platformCharges)
             : [],
           skuCosts: parsed.skuCosts && typeof parsed.skuCosts === 'object' ? parsed.skuCosts : {},
+          skuMedia: parsed.skuMedia && typeof parsed.skuMedia === 'object' ? parsed.skuMedia : {},
         };
       }
     }
   } catch {
     // Fallback to attached CSV seed dataset
   }
-  return createAttachedOrdersDataset();
+  return { ...createAttachedOrdersDataset(), skuMedia: {} };
 }
 
 function loadLocalBatches(): SavedBatchSummary[] {
@@ -215,10 +221,11 @@ function MeeshoLedgerApp() {
       setIsSyncingCloud(true);
       try {
         await ensureSellerProfile(user);
-        const [cloudRecords, batches, skuCosts] = await Promise.all([
+        const [cloudRecords, batches, skuCosts, skuMedia] = await Promise.all([
           loadCloudWorkspaceRecords(user.uid),
           loadCloudBatches(user.uid),
           loadCloudSkuCosts(user.uid),
+          loadCloudSkuMedia(user.uid),
         ]);
         if (cancelled) return;
         setCloudBatches(batches);
@@ -234,6 +241,10 @@ function MeeshoLedgerApp() {
           platformCharges: hasCloudData ? cloudRecords.platformCharges : prev.platformCharges,
           skuCosts:
             Object.keys(skuCosts).length > 0 ? { ...prev.skuCosts, ...skuCosts } : prev.skuCosts,
+          skuMedia:
+            Object.keys(skuMedia).length > 0
+              ? { ...(prev.skuMedia || {}), ...skuMedia }
+              : prev.skuMedia || {},
         }));
       } catch (err) {
         console.error('Cloud sync failed:', err);
@@ -350,6 +361,30 @@ function MeeshoLedgerApp() {
       void saveCloudSkuCost(user.uid, sku, productName, unitCost).catch((err) =>
         console.error('Failed to persist SKU cost:', err)
       );
+    }
+  };
+
+  const handleSaveSkuMedia = async (config: SkuImageConfig) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      skuMedia: { ...(prev.skuMedia || {}), [config.sku]: config },
+    }));
+    if (user?.uid) {
+      await saveCloudSkuMedia(user.uid, config);
+    }
+  };
+
+  const handleRemoveSkuMedia = async (sku: string) => {
+    setWorkspace((prev) => {
+      const nextMedia = { ...(prev.skuMedia || {}) };
+      delete nextMedia[sku];
+      return {
+        ...prev,
+        skuMedia: nextMedia,
+      };
+    });
+    if (user?.uid) {
+      await deleteCloudSkuMedia(user.uid, sku);
     }
   };
 
@@ -543,7 +578,7 @@ function MeeshoLedgerApp() {
   };
 
   const handleLoadAttachedDataset = () => {
-    setWorkspace(createAttachedOrdersDataset());
+    setWorkspace((prev) => ({ ...createAttachedOrdersDataset(), skuMedia: prev.skuMedia || {} }));
     setDateRange({ preset: 'all', startDate: '', endDate: '' });
     setGranularity('day');
     setSkuFilter('ALL');
@@ -553,7 +588,7 @@ function MeeshoLedgerApp() {
   };
 
   const handleLoadMultiTabSample = () => {
-    setWorkspace(createSampleMeeshoDataset());
+    setWorkspace((prev) => ({ ...createSampleMeeshoDataset(), skuMedia: prev.skuMedia || {} }));
     setDateRange({ preset: 'all', startDate: '', endDate: '' });
     setGranularity('month');
     setSkuFilter('ALL');
@@ -577,6 +612,7 @@ function MeeshoLedgerApp() {
       adsCharges: [],
       platformCharges: [],
       skuCosts: workspace.skuCosts,
+      skuMedia: workspace.skuMedia || {},
     });
   };
 
@@ -914,7 +950,10 @@ function MeeshoLedgerApp() {
             <SkuPerformanceView
               skus={dateAnalytics.skuPerformance}
               hasPaymentSheetData={dateAnalytics.summary.hasPaymentSheetData}
+              skuMedia={workspace.skuMedia || {}}
               onUpdateSkuCost={handleUpdateSkuCost}
+              onSaveSkuMedia={handleSaveSkuMedia}
+              onRemoveSkuMedia={handleRemoveSkuMedia}
               onExportCsv={handleExportSkuCsv}
               onExportExcel={handleExportSkuExcel}
             />

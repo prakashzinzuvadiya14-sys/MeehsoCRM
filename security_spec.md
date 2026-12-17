@@ -2,9 +2,9 @@
 
 ## 1. Data Invariants
 1. **Strict Seller Ownership & PII Isolation**: `/users/{userId}` contains private email PII and may only be read or written by the authenticated, email-verified user whose `request.auth.uid == userId`.
-2. **Master Gate Parent Integrity**: Subcollection tables under `/users/{userId}/orders`, `/users/{userId}/orderPayments`, `/users/{userId}/adsCharges`, `/users/{userId}/platformCharges`, `/users/{userId}/batches`, and `/users/{userId}/skuCosts` require an existing parent seller document at `/users/{userId}` and strict ownership (`userId == request.auth.uid` and `ownerId == request.auth.uid`).
+2. **Master Gate Parent Integrity**: Subcollection tables under `/users/{userId}/orders`, `/users/{userId}/orderPayments`, `/users/{userId}/adsCharges`, `/users/{userId}/platformCharges`, `/users/{userId}/batches`, `/users/{userId}/skuCosts`, and `/users/{userId}/skuMedia` require an existing parent seller document at `/users/{userId}` and strict ownership (`userId == request.auth.uid` and `ownerId == request.auth.uid`).
 3. **Immutable Ownership & Temporal Integrity**: `ownerId`, `docId`/`id`/`skuKey`, and `createdAt` cannot be modified after creation. Server timestamps (`request.time`) are mandatory on `createdAt` (create) and `updatedAt` (create/update).
-4. **No Shadow Fields or Oversized Strings**: Every document write must satisfy `hasAll(...)` and `hasOnly(...)` matching `firebase-blueprint.json`, with explicit `.size()` bounds, status allowlists, and ID regex validation (`^[a-zA-Z0-9_-]+$`).
+4. **No Shadow Fields or Oversized Strings**: Every document write must satisfy `hasAll(...)` and `hasOnly(...)` matching `firebase-blueprint.json`, with explicit `.size()` bounds (`imageDataUrl <= 160000` with image base64 MIME allowlist, numeric `desktop`/`tablet`/`mobile` pixel bounds), status allowlists, and ID regex validation (`^[a-zA-Z0-9_-]+$`).
 
 ## 2. Adversarial "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated read of `/users/u1/orders`**: `auth = null` -> DENIED.

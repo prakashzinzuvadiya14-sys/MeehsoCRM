@@ -1,12 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, Search } from 'lucide-react';
-import type { SkuPerformance } from '../types/crm';
+import { Download, FileSpreadsheet, ImagePlus, Search, SlidersHorizontal } from 'lucide-react';
+import type { SkuImageConfig, SkuPerformance } from '../types/crm';
 import { formatINR } from '../utils/reconciliation';
+import { buildResponsiveImageVars } from '../utils/skuImage';
+import { SkuImageModal } from './SkuImageModal';
 
 interface SkuPerformanceViewProps {
   skus: SkuPerformance[];
   hasPaymentSheetData: boolean;
+  skuMedia: Record<string, SkuImageConfig>;
   onUpdateSkuCost: (sku: string, productName: string, unitCost: number) => void;
+  onSaveSkuMedia: (config: SkuImageConfig) => Promise<void> | void;
+  onRemoveSkuMedia: (sku: string) => Promise<void> | void;
   onExportCsv: (filtered: SkuPerformance[]) => void;
   onExportExcel: (filtered: SkuPerformance[]) => void;
 }
@@ -16,13 +21,17 @@ type SkuSort = 'orders_desc' | 'sales_desc' | 'profit_desc' | 'return_desc' | 's
 export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
   skus,
   hasPaymentSheetData,
+  skuMedia,
   onUpdateSkuCost,
+  onSaveSkuMedia,
+  onRemoveSkuMedia,
   onExportCsv,
   onExportExcel,
 }) => {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SkuSort>('orders_desc');
   const [draftCosts, setDraftCosts] = useState<Record<string, string>>({});
+  const [editingSku, setEditingSku] = useState<{ sku: string; productName: string } | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -69,10 +78,10 @@ export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
       <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">SKU Reconciliation & Profit</h2>
+            <h2 className="text-base font-semibold text-slate-900">SKU Reconciliation &amp; Profit</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Unique SKU breakdown across {skus.length} SKUs. Enter unit procurement cost to
-              compute delivered net profit.
+              Unique SKU breakdown across {skus.length} SKUs. Upload product photos with per-screen
+              sizes and enter unit procurement costs to compute net profit.
             </p>
           </div>
 
@@ -127,13 +136,14 @@ export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
         </div>
       </section>
 
-      {/* Desktop SKU Table */}
+      {/* Desktop / Tablet SKU Table */}
       <section className="hidden md:block bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
-                <th className="py-3 px-4">SKU & Product</th>
+                <th className="py-3 px-4 whitespace-nowrap">Product Image</th>
+                <th className="py-3 px-4">SKU &amp; Product</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Orders</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Delivered</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Ship / RTS</th>
@@ -150,7 +160,7 @@ export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
             <tbody className="divide-y divide-slate-100 text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-500">
+                  <td colSpan={11} className="py-12 text-center text-slate-500">
                     No SKU records available in the selected filter.
                   </td>
                 </tr>
@@ -160,8 +170,62 @@ export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
                     draftCosts[item.sku] !== undefined
                       ? draftCosts[item.sku]
                       : String(item.unitCost);
+                  const media = skuMedia[item.sku];
+
                   return (
-                    <tr key={item.sku} className="hover:bg-slate-50/70">
+                    <tr key={item.sku} className="hover:bg-slate-50/70 align-middle">
+                      <td className="py-3 px-4">
+                        {media?.imageDataUrl ? (
+                          <div className="inline-flex flex-col items-start gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Edit image and size for ${item.sku}`}
+                              onClick={() =>
+                                setEditingSku({ sku: item.sku, productName: item.productName })
+                              }
+                              style={buildResponsiveImageVars(media) as React.CSSProperties}
+                              className="w-[var(--sku-w-sm)] h-[var(--sku-h-sm)] md:w-[var(--sku-w-md)] md:h-[var(--sku-h-md)] lg:w-[var(--sku-w-lg)] lg:h-[var(--sku-h-lg)] max-w-[360px] rounded-lg border border-slate-200 bg-slate-50 overflow-hidden hover:border-[#8B1E5C] transition-colors shrink-0 block"
+                            >
+                              <img
+                                src={media.imageDataUrl}
+                                alt={item.productName || item.sku}
+                                referrerPolicy="no-referrer"
+                                className={`w-full h-full ${
+                                  media.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+                                }`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Adjust image size for ${item.sku}`}
+                              onClick={() =>
+                                setEditingSku({ sku: item.sku, productName: item.productName })
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#8B1E5C] whitespace-nowrap"
+                            >
+                              <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
+                              <span className="font-mono tabular-nums lg:hidden">
+                                {media.tablet.width}×{media.tablet.height}
+                              </span>
+                              <span className="hidden lg:inline font-mono tabular-nums">
+                                {media.desktop.width}×{media.desktop.height}
+                              </span>
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Upload image for ${item.sku}`}
+                            onClick={() =>
+                              setEditingSku({ sku: item.sku, productName: item.productName })
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 border border-dashed border-slate-300 hover:border-[#8B1E5C] hover:text-[#8B1E5C] rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Upload</span>
+                          </button>
+                        )}
+                      </td>
                       <td className="py-3 px-4 max-w-[260px]">
                         <div className="font-mono font-medium text-slate-900">
                           {item.sku}
@@ -249,61 +313,128 @@ export const SkuPerformanceView: React.FC<SkuPerformanceViewProps> = ({
 
       {/* Mobile SKU Cards (<768px) */}
       <section className="md:hidden space-y-2.5">
-        {filtered.map((item) => {
-          const inputVal =
-            draftCosts[item.sku] !== undefined ? draftCosts[item.sku] : String(item.unitCost);
-          return (
-            <div
-              key={item.sku}
-              className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-mono font-semibold text-slate-900">{item.sku}</div>
-                  <div className="text-[11px] text-slate-500 line-clamp-1">{item.productName}</div>
-                </div>
-                <div className="text-right font-mono tabular-nums shrink-0">
-                  <div className="font-semibold text-slate-900">{item.totalOrders} orders</div>
-                  <div className="text-[11px] text-emerald-700">{item.delivered} delivered</div>
-                </div>
-              </div>
+        {filtered.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+            No SKU records available in the selected filter.
+          </div>
+        ) : (
+          filtered.map((item) => {
+            const inputVal =
+              draftCosts[item.sku] !== undefined ? draftCosts[item.sku] : String(item.unitCost);
+            const media = skuMedia[item.sku];
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 font-mono tabular-nums">
-                <div>
-                  <div className="text-[10px] text-slate-400 font-sans">Order Val.</div>
-                  <div className="font-medium text-slate-900">{formatINR(item.grossSales)}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 font-sans">RTO / Ret</div>
-                  <div className="text-rose-700">
-                    {item.rto + item.customerReturn} ({item.returnRatePercent.toFixed(0)}%)
+            return (
+              <div
+                key={item.sku}
+                className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono font-semibold text-slate-900">{item.sku}</div>
+                    <div className="text-[11px] text-slate-500 line-clamp-1">{item.productName}</div>
+                  </div>
+                  <div className="text-right font-mono tabular-nums shrink-0">
+                    <div className="font-semibold text-slate-900">{item.totalOrders} orders</div>
+                    <div className="text-[11px] text-emerald-700">{item.delivered} delivered</div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-[10px] text-slate-400 font-sans">Net Profit</div>
-                  <div className="font-semibold text-emerald-700">{formatINR(item.netProfit)}</div>
+
+                {/* Mobile Product Image & Screen-Size Adjuster */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+                  {media?.imageDataUrl ? (
+                    <div
+                      style={buildResponsiveImageVars(media) as React.CSSProperties}
+                      className="w-[var(--sku-w-sm)] h-[var(--sku-h-sm)] max-w-full rounded-lg border border-slate-200 bg-slate-50 overflow-hidden shrink-0"
+                    >
+                      <img
+                        src={media.imageDataUrl}
+                        alt={item.productName || item.sku}
+                        referrerPolicy="no-referrer"
+                        className={`w-full h-full ${
+                          media.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+                        }`}
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">No product image</span>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-label={
+                      media?.imageDataUrl
+                        ? `Edit image and size for ${item.sku}`
+                        : `Upload image for ${item.sku}`
+                    }
+                    onClick={() =>
+                      setEditingSku({ sku: item.sku, productName: item.productName })
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:border-[#8B1E5C] hover:text-[#8B1E5C] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {media?.imageDataUrl ? (
+                      <>
+                        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          Image ({media.mobile.width}×{media.mobile.height})
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Upload Image</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 font-mono tabular-nums">
+                  <div>
+                    <div className="text-[10px] text-slate-400 font-sans">Order Val.</div>
+                    <div className="font-medium text-slate-900">{formatINR(item.grossSales)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400 font-sans">RTO / Ret</div>
+                    <div className="text-rose-700">
+                      {item.rto + item.customerReturn} ({item.returnRatePercent.toFixed(0)}%)
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] text-slate-400 font-sans">Net Profit</div>
+                    <div className="font-semibold text-emerald-700">{formatINR(item.netProfit)}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <span className="text-slate-600">Unit Cost (₹)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    aria-label={`Unit cost for ${item.sku}`}
+                    value={inputVal}
+                    onChange={(e) =>
+                      setDraftCosts((prev) => ({ ...prev, [item.sku]: e.target.value }))
+                    }
+                    onBlur={() => commitCost(item.sku, item.productName, inputVal)}
+                    className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs border border-slate-200 rounded bg-white text-slate-900"
+                  />
                 </div>
               </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <span className="text-slate-600">Unit Cost (₹)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  aria-label={`Unit cost for ${item.sku}`}
-                  value={inputVal}
-                  onChange={(e) =>
-                    setDraftCosts((prev) => ({ ...prev, [item.sku]: e.target.value }))
-                  }
-                  onBlur={() => commitCost(item.sku, item.productName, inputVal)}
-                  className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs border border-slate-200 rounded bg-white text-slate-900"
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </section>
+
+      {editingSku && (
+        <SkuImageModal
+          sku={editingSku.sku}
+          productName={editingSku.productName}
+          initialConfig={skuMedia[editingSku.sku]}
+          onClose={() => setEditingSku(null)}
+          onSave={onSaveSkuMedia}
+          onRemove={onRemoveSkuMedia}
+        />
+      )}
     </div>
   );
 };
