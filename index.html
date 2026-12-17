@@ -3,18 +3,93 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MeeshoLedger CRM — Order & Payment Reconciliation</title>
+    <title>MeeshoLedger CRM — Meesho Profit & Return Calculator</title>
     <meta
       name="description"
-      content="Meesho seller CRM for Excel order reconciliation, payment tracking (received vs on-hold), ads and platform charges analysis, and day/week/month/custom order growth."
+      content="Calculate real Meesho profit after returns, RTO, ads, and holds. Find winning catalogs, state-wise order growth, and per-SKU margins with MeeshoLedger CRM."
     />
-    <meta property="og:title" content="MeeshoLedger CRM — Order & Payment Reconciliation" />
+    <meta
+      name="keywords"
+      content="Meesho profit calculator, Meesho seller CRM, Meesho order reconciliation, winning catalog analytics, Meesho state-wise return report, Meesho ads and platform charges"
+    />
+    <meta name="author" content="Prakash Zinzuvadiya" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="MeeshoLedger CRM" />
+    <meta property="og:title" content="MeeshoLedger CRM — Meesho Profit & Return Calculator" />
     <meta
       property="og:description"
-      content="Upload Meesho order and payment Excel sheets to track received payouts, on-hold settlements, ads and platform charges, and order growth."
+      content="Calculate real Meesho profit after returns, RTO, ads, and holds. Find winning catalogs, state-wise order growth, and per-SKU margins with MeeshoLedger CRM."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MeeshoLedger CRM — Meesho Profit & Return Calculator" />
+    <meta
+      name="twitter:description"
+      content="Calculate real Meesho profit after returns, RTO, ads, and holds. Find winning catalogs, state-wise order growth, and per-SKU margins."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "MeeshoLedger CRM",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "description": "Reconciliation CRM built specifically for Meesho sellers to calculate actual net bank profit after customer returns, RTO deductions, ads spend, platform charges, and per-SKU procurement costs, plus winning catalog and state-wise order/return insights.",
+            "creator": {
+              "@type": "Person",
+              "name": "Prakash Zinzuvadiya"
+            },
+            "featureList": [
+              "Zero-duplicate Sub Order No + SKU order and payment ingestion",
+              "Winning vs loss-making Meesho Catalog ID and SKU profitability analysis",
+              "State-wise order growth and customer return / RTO tracking",
+              "Bank payment received vs on-hold settlement tracking",
+              "Multi-tab Ads Cost (with GST) and Platform Recovery reconciliation",
+              "Day, Week, Month, and Custom date range filtering with Excel and CSV export"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How do Meesho sellers calculate their actual profit after returns, RTO, and ads?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Upload your Meesho Orders CSV or Excel export alongside your multi-tab Payments workbook in MeeshoLedger CRM. The system deducts customer return fees, RTO shipping, campaign Ads Cost (with GST), platform recoveries, and your saved per-SKU product cost (COGS) from delivered settlements to show true net bank profit."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does MeeshoLedger identify winning catalogs versus loss-making catalogs?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "MeeshoLedger groups orders and payment settlements by SKU and Catalog ID, showing delivered rate, return and RTO percentage, ad deductions, and net margin per SKU after unit cost so sellers immediately see which catalogs generate profit and which ones drain cash."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I track which states have the highest Meesho order growth and returns?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. MeeshoLedger reads Customer State directly from your Meesho order sheets and combines it with Day, Week, Month, and Custom date filters so you can inspect where orders grow fastest and which states drive the highest return or RTO volume."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does MeeshoLedger prevent duplicate Sub Order counting from Meesho Excel files?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every imported row is keyed deterministically on Sub Order No and SKU, skipping duplicate entries across overlapping CSV or Excel exports so order volume, payout totals, and status counts stay accurate."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -1,19 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import {
   ArrowRight,
+  Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   Database,
   FileSpreadsheet,
   Layers,
   Lock,
   LogOut,
+  MapPin,
   Menu,
+  MessageCircle,
   PackageCheck,
   ShieldCheck,
+  TrendingUp,
   X,
 } from 'lucide-react';
+import {
+  buildWhatsappQuoteUrl,
+  validateQuoteRequest,
+  WHATSAPP_DISPLAY_NUMBER,
+  type QuoteRequestInput,
+} from '../utils/quoteWhatsapp';
 
 interface LandingPageProps {
   isAuthenticated: boolean;
@@ -89,6 +100,37 @@ function ResilientImage({
   );
 }
 
+const SELLER_STRUGGLES_SOLVED = [
+  {
+    icon: TrendingUp,
+    kicker: 'Actual Profit Clarity',
+    title: 'Built for Meesho Sellers Struggling to Calculate Real Profit',
+    description:
+      'Seeing daily orders rise does not guarantee profit. MeeshoLedger automatically subtracts reverse shipping, RTO losses, Ads spend (with 18% GST), platform recoveries, and your per-SKU cost (COGS) from bank settlements so you know exact profit.',
+  },
+  {
+    icon: Award,
+    kicker: 'Winning vs Loss Catalogs',
+    title: 'Spot Which Catalog Is a Winning Catalog and Which Drains Cash',
+    description:
+      'Group performance by Catalog ID and SKU to compare delivered order rate against Customer Return and RTO ratios. Double down on high-margin winning catalogs and pause SKUs whose return shipping erodes your margin.',
+  },
+  {
+    icon: MapPin,
+    kicker: 'State-Wise Demand & Returns',
+    title: 'See Which States Drive Order Growth and Which Drive Returns',
+    description:
+      'Extract Customer State directly from your Meesho order sheets to uncover top-performing regions alongside states generating elevated Customer Returns or RTOs—helping you sharpen ad targeting and stock planning.',
+  },
+  {
+    icon: Layers,
+    kicker: 'Zero-Duplicate Time Trends',
+    title: 'Day, Week, Month & Custom Growth With Full Database Backup',
+    description:
+      'Switch effortlessly between daily, weekly, monthly, and custom date comparisons. Every unique Sub Order, settlement entry, ad invoice, and SKU unit cost is stored cleanly in Cloud Firestore for one-click Excel/CSV downloads.',
+  },
+] as const;
+
 const OPERATIONS_HIGHLIGHTS = [
   {
     id: 'dispatch',
@@ -116,6 +158,33 @@ const OPERATIONS_HIGHLIGHTS = [
       'Store your supplier procurement cost per SKU inside Cloud Firestore, isolate profitable versus loss-making catalog items, filter by custom dates, and export clean Excel workbooks anytime.',
     image: '/src/assets/images/cloud_inventory_archive_1797413475591.jpg',
     alt: 'Bright modern apparel fulfillment studio with organized birch shelving, folded garments, and kraft storage boxes',
+  },
+] as const;
+
+const EEAT_PILLARS = [
+  {
+    tag: 'Experience',
+    title: 'Engineered from Real Indian Marketplace Reconciliation Pain Points',
+    detail:
+      'Designed specifically around Meesho Seller Panel CSV and multi-sheet Excel structures—handling Reason for Credit Entry statuses, Packet IDs, and reverse shipping adjustments accurately.',
+  },
+  {
+    tag: 'Expertise',
+    title: 'Deterministic Accounting Math Across Orders, Ads & COGS',
+    detail:
+      'Net bank payout and per-SKU profit follow transparent accounting rules: Gross Delivered Sales minus shipping, return fees, campaign Ads GST deductions, platform claims, and procurement unit cost.',
+  },
+  {
+    tag: 'Authoritativeness',
+    title: 'Zero-Duplicate Sub Order + SKU Composite Keying',
+    detail:
+      'Re-uploading overlapping date ranges never inflates revenue or order counts. Every Sub Order No and SKU pair merges cleanly while preserving audit-ready batch history.',
+  },
+  {
+    tag: 'Trustworthiness',
+    title: 'Mandatory Google Auth & Strict Firestore Data Isolation',
+    detail:
+      'Every workspace requires verified Google Sign-In enforced by allowlist rules in Cloud Firestore, keeping seller spreadsheets, margins, and batch archives strictly private.',
   },
 ] as const;
 
@@ -169,17 +238,18 @@ const RECONCILIATION_STEPS = [
   },
   {
     step: '03',
-    title: 'Track Growth, SKU Profit & Export',
+    title: 'Audit Winning Catalogs, State Returns & Export',
     detail:
-      'Inspect daily, weekly, monthly, or custom date growth, enter your procurement cost per SKU to calculate net profit, save batches to Firestore, and export reports.',
+      'Inspect daily, weekly, monthly, or custom growth, spot winning catalogs and high-return states, enter SKU procurement costs, and export clean Excel ledgers.',
   },
 ] as const;
 
 const WORKBOOK_SPECS = [
   {
     sheet: 'Orders CSV / XLSX',
-    columns: 'Sub Order No, Order Date, SKU, Quantity, Listed & Discounted Price, Reason for Credit Entry',
-    output: 'Unique Order Counts & Status Mix',
+    columns:
+      'Sub Order No, Order Date, Catalog ID, SKU, Customer State, Listed & Discounted Price, Reason for Credit Entry',
+    output: 'Unique Orders, States & Status Mix',
   },
   {
     sheet: 'Order Payments Tab',
@@ -226,6 +296,34 @@ const PROFIT_FORMULA_ROWS = [
   },
 ] as const;
 
+const AEO_FAQS = [
+  {
+    question: 'How do Meesho sellers calculate their actual profit after returns, RTO, and ads?',
+    answer:
+      'Upload your Meesho Orders CSV or Excel sheet along with your multi-tab Payments workbook into MeeshoLedger CRM. The platform matches every Sub Order settlement, deducts Customer Return fees, RTO shipping, campaign Ads Cost (including GST), platform recoveries, and your saved SKU procurement cost (COGS) to report your true net bank profit.',
+  },
+  {
+    question: 'How does MeeshoLedger identify a winning catalog versus a loss-making catalog?',
+    answer:
+      'MeeshoLedger aggregates order counts, delivered percentages, return/RTO rates, settlement payouts, and COGS by Catalog ID and SKU. Sellers immediately see which catalogs consistently deliver positive net margin and which ones generate high volume but lose money on returns.',
+  },
+  {
+    question: 'Can I check which states bring the most orders and which states cause the highest returns?',
+    answer:
+      'Yes. MeeshoLedger reads the Customer State column from your Meesho order exports and pairs it with Day, Week, Month, and Custom date filters—so you can track regional order growth alongside state-wise Customer Return and RTO patterns.',
+  },
+  {
+    question: 'How does the CRM prevent duplicate Sub Order entries when uploading multiple Excel sheets?',
+    answer:
+      'Every imported row is keyed deterministically on Sub Order No and SKU. Overlapping date exports or repeated downloads are automatically deduplicated so your total order count, bank payout received, and on-hold balances remain exact.',
+  },
+  {
+    question: 'How can I request custom setup or team onboarding for my Meesho store?',
+    answer:
+      'Complete the Request a Quote form below with your store details and monthly order volume. Submitting automatically opens a pre-filled WhatsApp inquiry with our team at +91 93285 88073 for onboarding and setup assistance.',
+  },
+] as const;
+
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export function LandingPage({
@@ -239,6 +337,22 @@ export function LandingPage({
   onSignOut,
 }: LandingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number>(0);
+
+  const [quoteForm, setQuoteForm] = useState<QuoteRequestInput>({
+    fullName: '',
+    storeName: '',
+    phone: '',
+    monthlyOrders: '500 – 2,000 orders/mo',
+    goal: 'Full CRM Setup & Profit Onboarding',
+    notes: '',
+  });
+  const [quoteErrors, setQuoteErrors] = useState<
+    Partial<Record<keyof QuoteRequestInput, string>>
+  >({});
+  const [submittedWhatsappUrl, setSubmittedWhatsappUrl] = useState<string | null>(null);
+  const hiddenWhatsappLinkRef = useRef<HTMLAnchorElement | null>(null);
+
   const shouldReduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -247,12 +361,50 @@ export function LandingPage({
     restDelta: 0.001,
   });
 
+  useEffect(() => {
+    const canonicalUrl = window.location.origin + window.location.pathname;
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+
+    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.content = canonicalUrl;
+  }, []);
+
   const navLinks = [
-    { href: '#operations', label: 'Operations' },
+    { href: '#how-it-helps', label: 'How It Helps' },
+    { href: '#eeat', label: 'Methodology' },
     { href: '#capabilities', label: 'Capabilities' },
-    { href: '#reconciliation', label: 'Workflow' },
-    { href: '#access', label: 'Access' },
+    { href: '#faq', label: 'FAQ' },
+    { href: '#quote', label: 'Request Quote' },
   ];
+
+  const handleQuoteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateQuoteRequest(quoteForm);
+    if (!validation.valid) {
+      setQuoteErrors(validation.errors);
+      setSubmittedWhatsappUrl(null);
+      return;
+    }
+
+    setQuoteErrors({});
+    const whatsappUrl = buildWhatsappQuoteUrl(quoteForm);
+    setSubmittedWhatsappUrl(whatsappUrl);
+
+    window.setTimeout(() => {
+      hiddenWhatsappLinkRef.current?.click();
+    }, 40);
+  };
 
   const renderPrimaryAction = (fullWidth = false) => {
     if (isAuthenticated && isAuthorized) {
@@ -311,7 +463,7 @@ export function LandingPage({
 
           <nav
             aria-label="Landing navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600"
           >
             {navLinks.map((item) => (
               <a
@@ -324,7 +476,7 @@ export function LandingPage({
             ))}
           </nav>
 
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
             {isAuthenticated && isAuthorized ? (
               <>
                 <button
@@ -361,7 +513,7 @@ export function LandingPage({
             type="button"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 -mr-2 text-slate-700 hover:text-slate-900 rounded-lg"
+            className="lg:hidden p-2 -mr-2 text-slate-700 hover:text-slate-900 rounded-lg"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -376,9 +528,9 @@ export function LandingPage({
           />
         )}
 
-        {/* Mobile Drawer */}
+        {/* Mobile / Tablet Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
             <nav aria-label="Mobile navigation" className="flex flex-col space-y-2">
               {navLinks.map((item) => (
                 <a
@@ -411,11 +563,10 @@ export function LandingPage({
       </header>
 
       <main id="top" className="flex-1 scroll-mt-20">
-        {/* Hero Section with Floating Ambient Depth & Floating Callout Cards */}
+        {/* Hero Section */}
         <section className="relative overflow-hidden">
-          {/* Ambient Drifting Glow Orbs */}
           {!shouldReduceMotion && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
               <motion.div
                 animate={{ y: [0, -18, 0], x: [0, 12, 0] }}
                 transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
@@ -438,7 +589,7 @@ export function LandingPage({
                 className="lg:col-span-6 space-y-6"
               >
                 <p className="text-sm font-semibold text-[#8B1E5C]">
-                  Meesho Seller Order & Payment Reconciliation CRM
+                  Built Specially for Indian Meesho Sellers
                 </p>
 
                 <h1 className="font-display text-[clamp(2.25rem,4.2vw,3.75rem)] font-bold tracking-[-0.02em] text-slate-900 leading-[1.06] [text-wrap:balance]">
@@ -446,21 +597,29 @@ export function LandingPage({
                 </h1>
 
                 <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-                  Upload your Meesho Orders CSV/Excel file and multi-tab Payments workbook.
-                  MeeshoLedger removes duplicate Sub Orders, deducts ads and platform charges,
-                  and calculates daily, weekly, monthly, and custom profit per SKU.
+                  Built for Meesho sellers who struggle to calculate true profit from messy Excel
+                  sheets. Spot winning vs loss-making catalogs, see which states drive order growth
+                  and returns, and reconcile net bank settlements with zero duplicate Sub Orders.
                 </p>
 
                 <div className="space-y-3 pt-1">
                   <div className="flex flex-wrap items-center gap-3">
                     {renderPrimaryAction(false)}
-                    {isAuthenticated && isAuthorized && userEmail && (
-                      <span className="text-xs text-slate-600">
-                        Signed in as{' '}
-                        <strong className="font-medium text-slate-900">{userEmail}</strong>
-                      </span>
-                    )}
+                    <a
+                      href="#quote"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:border-slate-400 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4 text-[#8B1E5C]" aria-hidden="true" />
+                      <span>Request a Quote</span>
+                    </a>
                   </div>
+
+                  {isAuthenticated && isAuthorized && userEmail && (
+                    <p className="text-xs text-slate-600">
+                      Signed in as{' '}
+                      <strong className="font-medium text-slate-900">{userEmail}</strong>
+                    </p>
+                  )}
 
                   <p className="text-xs text-slate-500 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -499,19 +658,19 @@ export function LandingPage({
                 </div>
 
                 <div className="pt-5 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-                  <span>Sub Order + SKU deduplication</span>
+                  <span>Winning vs loss catalog audit</span>
                   <span className="text-slate-300" aria-hidden="true">
                     ·
                   </span>
-                  <span>Multi-tab Excel parsing</span>
+                  <span>State-wise orders & returns</span>
                   <span className="text-slate-300" aria-hidden="true">
                     ·
                   </span>
-                  <span>Cloud Firestore persistence</span>
+                  <span>Zero-duplicate Sub Order math</span>
                 </div>
               </motion.div>
 
-              {/* Right Focal Visual + Floating Functional Callout Cards */}
+              {/* Right Focal Visual + Floating Callout Cards */}
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -522,7 +681,7 @@ export function LandingPage({
                   <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
                     <ResilientImage
                       src="/src/assets/images/hero_seller_workspace_1797413473215.jpg"
-                      alt="Meesho seller workspace with laptop, neatly packed courier orders, and folded textile stock ready for reconciliation"
+                      alt="Meesho seller workspace with laptop, neatly packed courier orders, and folded textile stock ready for profit reconciliation"
                       fallbackTitle="Seller Operations & Reconciliation Desk"
                       eager
                     />
@@ -533,7 +692,7 @@ export function LandingPage({
                   </figcaption>
                 </figure>
 
-                {/* Desktop Floating Card 1 (Top-Left) */}
+                {/* Desktop Floating Card 1 */}
                 <motion.div
                   aria-hidden="true"
                   initial={shouldReduceMotion ? false : { opacity: 0, x: -16 }}
@@ -562,7 +721,7 @@ export function LandingPage({
                   </div>
                 </motion.div>
 
-                {/* Desktop Floating Card 2 (Bottom-Right) */}
+                {/* Desktop Floating Card 2 */}
                 <motion.div
                   aria-hidden="true"
                   initial={shouldReduceMotion ? false : { opacity: 0, x: 16 }}
@@ -576,22 +735,22 @@ export function LandingPage({
                     x: { duration: 0.5, delay: 0.45, ease: EASE_OUT_EXPO },
                     y: { duration: 6.2, repeat: Infinity, ease: 'easeInOut' },
                   }}
-                  className="hidden md:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-4 py-3 shadow-lg absolute -bottom-5 -right-2 lg:-right-4 max-w-[250px]"
+                  className="hidden md:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl px-4 py-3 shadow-lg absolute bottom-16 -right-2 lg:-right-4 max-w-[250px]"
                 >
                   <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900 truncate">
-                      Multi-Tab Payout Audit
+                      Catalog & State Audit
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      Received, Hold, Ads & Fees
+                      Winning SKUs & Return Regions
                     </div>
                   </div>
                 </motion.div>
 
-                {/* Mobile Clean Grid Fallback for Callout Cards */}
+                {/* Mobile Grid Fallback for Callout Cards */}
                 <div className="grid grid-cols-2 gap-3 mt-4 md:hidden">
                   <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-2.5">
                     <FileSpreadsheet className="w-4 h-4 text-[#8B1E5C] shrink-0" aria-hidden="true" />
@@ -603,8 +762,8 @@ export function LandingPage({
                   <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-2.5">
                     <Layers className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">Multi-Tab</div>
-                      <div className="text-[11px] text-slate-500 truncate">Pay, Ads & Fees</div>
+                      <div className="text-xs font-bold text-slate-900 truncate">Catalog + State</div>
+                      <div className="text-[11px] text-slate-500 truncate">Profit & Returns</div>
                     </div>
                   </div>
                 </div>
@@ -613,8 +772,92 @@ export function LandingPage({
           </div>
         </section>
 
+        {/* How Our Tool Helps Meesho Sellers Section */}
+        <section
+          id="how-it-helps"
+          className="scroll-mt-16 border-t border-slate-200 bg-white py-14 lg:py-20"
+        >
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6 space-y-4"
+              >
+                <p className="text-sm font-semibold text-[#8B1E5C]">
+                  How MeeshoLedger Helps Sellers
+                </p>
+                <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
+                  Stop guessing your profit—see every winning catalog and high-return state clearly.
+                </h2>
+                <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                  Many Meesho sellers fulfill hundreds of daily parcels without knowing whether a
+                  catalog actually earns profit after customer returns, RTO deductions, campaign ads,
+                  and product cost. MeeshoLedger turns raw marketplace spreadsheets into clear
+                  unit-level profit intelligence.
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 1, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]">
+                    <ResilientImage
+                      src="/src/assets/images/hero_meesho_fulfillment_1797245968763.jpg"
+                      alt="Indian apparel seller packing kurti and saree orders alongside laptop order reconciliation table"
+                      fallbackTitle="Indian Seller Packing Desk"
+                    />
+                  </div>
+                  <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]">
+                    <ResilientImage
+                      src="/src/assets/images/seller_reconciliation_editorial_1797246458784.jpg"
+                      alt="E-commerce fulfillment team inspecting folded textile catalog inventory and shipping boxes"
+                      fallbackTitle="Catalog Inventory Fulfillment"
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {SELLER_STRUGGLES_SOLVED.map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <motion.article
+                    key={item.kicker}
+                    initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+                    viewport={{ once: true, amount: 'some' }}
+                    transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
+                    className="bg-[#F8F9FA] border border-slate-200 hover:border-slate-300 rounded-2xl p-6 space-y-3 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-[#8B1E5C]/10 text-[#8B1E5C] flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <span className="text-xs font-semibold text-[#8B1E5C]">{item.kicker}</span>
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-slate-900 leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
+                  </motion.article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Visual Seller Operations Showcase */}
-        <section id="operations" className="scroll-mt-16 border-t border-slate-200 bg-white py-14 lg:py-20">
+        <section id="operations" className="scroll-mt-16 border-t border-slate-200 py-14 lg:py-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
             <motion.div
               initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
@@ -644,7 +887,7 @@ export function LandingPage({
                   whileHover={shouldReduceMotion ? undefined : { y: -4 }}
                   viewport={{ once: true, amount: 'some' }}
                   transition={{ duration: 0.45, delay: idx * 0.08, ease: EASE_OUT_EXPO }}
-                  className="bg-[#F8F9FA] border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden flex flex-col transition-colors"
+                  className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden flex flex-col transition-colors"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 border-b border-slate-200">
                     <ResilientImage
@@ -662,6 +905,51 @@ export function LandingPage({
                     <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
                   </div>
                 </motion.article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* E-E-A-T Authority & Verified Methodology Section */}
+        <section id="eeat" className="scroll-mt-16 border-t border-slate-200 bg-white py-14 lg:py-20">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-10">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+              className="max-w-2xl space-y-3"
+            >
+              <p className="text-sm font-semibold text-[#8B1E5C]">
+                Verified E-E-A-T Accounting Architecture
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
+                Transparent reconciliation logic built on marketplace experience and audit rigor.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600">
+                Every metric inside MeeshoLedger traces directly back to your uploaded Sub Order and
+                settlement spreadsheets—with zero hidden estimates or inflated vanity counts.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              {EEAT_PILLARS.map((pillar, idx) => (
+                <motion.div
+                  key={pillar.tag}
+                  initial={shouldReduceMotion ? false : { opacity: 1, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 'some' }}
+                  transition={{ duration: 0.4, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
+                  className="bg-[#F8F9FA] border border-slate-200 rounded-2xl p-6 space-y-3"
+                >
+                  <div className="font-mono text-xs font-semibold text-[#8B1E5C]">{pillar.tag}</div>
+                  <h3 className="font-display text-base font-bold text-slate-900 leading-snug">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {pillar.detail}
+                  </p>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -878,6 +1166,284 @@ export function LandingPage({
           </div>
         </section>
 
+        {/* AEO-Friendly Seller Q&A Section */}
+        <section id="faq" className="scroll-mt-16 border-t border-slate-200 py-14 lg:py-20">
+          <div className="max-w-[1000px] mx-auto px-4 sm:px-6 space-y-8">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-[#8B1E5C]">
+                Direct Answers for Meesho Sellers
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
+                Frequently asked questions about Meesho profit, catalogs, and state analytics.
+              </h2>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-200 overflow-hidden">
+              {AEO_FAQS.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={item.question}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                    >
+                      <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                        {item.question}
+                      </h3>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="px-5 sm:px-6 pb-5 text-sm text-slate-600 leading-relaxed">
+                        {item.answer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Request a Quote Form -> WhatsApp 93285 88073 */}
+        <section
+          id="quote"
+          className="scroll-mt-16 border-t border-slate-200 bg-white py-14 lg:py-20"
+        >
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[#8B1E5C]">Request a Quote</p>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-slate-900 [text-wrap:balance]">
+                  Get custom CRM onboarding for your Meesho store on WhatsApp.
+                </h2>
+              </div>
+
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Need workspace access for your seller team, multi-store catalog reconciliation, or
+                custom state-wise return reporting? Share your requirements below and your request
+                opens directly in WhatsApp with our onboarding specialist.
+              </p>
+
+              <div className="bg-[#F8F9FA] border border-slate-200 rounded-2xl p-5 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-slate-500">Direct WhatsApp Desk</div>
+                    <a
+                      href="https://wa.me/919328588073"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-sans text-sm font-bold tracking-tight tabular-nums text-slate-900 hover:text-[#8B1E5C] transition-colors"
+                    >
+                      {WHATSAPP_DISPLAY_NUMBER}
+                    </a>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Share your monthly order volume and store name to receive a fast setup quote and
+                  spreadsheet onboarding guide.
+                </p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <form
+                onSubmit={handleQuoteSubmit}
+                noValidate
+                className="bg-[#F8F9FA] border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="quote-name" className="block text-xs font-semibold text-slate-800">
+                      Full Name
+                    </label>
+                    <input
+                      id="quote-name"
+                      type="text"
+                      value={quoteForm.fullName}
+                      onChange={(e) =>
+                        setQuoteForm((prev) => ({ ...prev, fullName: e.target.value }))
+                      }
+                      placeholder="e.g. Prakash Zinzuvadiya"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                    />
+                    {quoteErrors.fullName && (
+                      <p role="alert" className="text-xs text-rose-700">
+                        {quoteErrors.fullName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="quote-store" className="block text-xs font-semibold text-slate-800">
+                      Meesho Store / Business Name
+                    </label>
+                    <input
+                      id="quote-store"
+                      type="text"
+                      value={quoteForm.storeName}
+                      onChange={(e) =>
+                        setQuoteForm((prev) => ({ ...prev, storeName: e.target.value }))
+                      }
+                      placeholder="e.g. Avni Ethnic Wear"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                    />
+                    {quoteErrors.storeName && (
+                      <p role="alert" className="text-xs text-rose-700">
+                        {quoteErrors.storeName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="quote-phone" className="block text-xs font-semibold text-slate-800">
+                      Your WhatsApp / Mobile Number
+                    </label>
+                    <input
+                      id="quote-phone"
+                      type="tel"
+                      value={quoteForm.phone}
+                      onChange={(e) => setQuoteForm((prev) => ({ ...prev, phone: e.target.value }))}
+                      placeholder="e.g. 98765 43210"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                    />
+                    {quoteErrors.phone && (
+                      <p role="alert" className="text-xs text-rose-700">
+                        {quoteErrors.phone}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="quote-volume"
+                      className="block text-xs font-semibold text-slate-800"
+                    >
+                      Monthly Order Volume
+                    </label>
+                    <select
+                      id="quote-volume"
+                      value={quoteForm.monthlyOrders}
+                      onChange={(e) =>
+                        setQuoteForm((prev) => ({ ...prev, monthlyOrders: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                    >
+                      <option value="Under 500 orders/mo">Under 500 orders / month</option>
+                      <option value="500 – 2,000 orders/mo">500 – 2,000 orders / month</option>
+                      <option value="2,000 – 10,000 orders/mo">2,000 – 10,000 orders / month</option>
+                      <option value="10,000+ orders/mo">10,000+ orders / month</option>
+                    </select>
+                    {quoteErrors.monthlyOrders && (
+                      <p className="text-xs text-rose-700">{quoteErrors.monthlyOrders}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="quote-goal" className="block text-xs font-semibold text-slate-800">
+                    What help do you need?
+                  </label>
+                  <select
+                    id="quote-goal"
+                    value={quoteForm.goal}
+                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, goal: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                  >
+                    <option value="Full CRM Setup & Profit Onboarding">
+                      Full CRM Setup & Actual Profit Onboarding
+                    </option>
+                    <option value="Winning vs Loss Catalog & SKU Costing">
+                      Winning vs Loss Catalog & SKU Margin Audit
+                    </option>
+                    <option value="State-Wise Order Growth & Return Tracking">
+                      State-Wise Order Growth & Return Analytics
+                    </option>
+                    <option value="Multi-Account Seller Team Access">
+                      Multi-Account Seller Team Workspace Access
+                    </option>
+                  </select>
+                  {quoteErrors.goal && <p className="text-xs text-rose-700">{quoteErrors.goal}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="quote-notes" className="block text-xs font-semibold text-slate-800">
+                    Additional Notes (Optional)
+                  </label>
+                  <textarea
+                    id="quote-notes"
+                    rows={3}
+                    value={quoteForm.notes}
+                    onChange={(e) => setQuoteForm((prev) => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Tell us about your catalogs, return challenges, or number of seller accounts..."
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8B1E5C]/30 focus:border-[#8B1E5C]"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-[#8B1E5C] hover:bg-[#73174B] rounded-xl transition-colors whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                    <span>Request Quote via WhatsApp</span>
+                  </button>
+                  <span className="text-xs text-slate-500">
+                    Redirects to WhatsApp ({WHATSAPP_DISPLAY_NUMBER})
+                  </span>
+                </div>
+
+                <a
+                  ref={hiddenWhatsappLinkRef}
+                  href={submittedWhatsappUrl || `https://wa.me/919328588073`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sr-only"
+                  tabIndex={-1}
+                >
+                  Open WhatsApp Quote
+                </a>
+
+                {submittedWhatsappUrl && (
+                  <div
+                    role="status"
+                    className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-emerald-900">
+                        Quote inquiry prepared for WhatsApp ({WHATSAPP_DISPLAY_NUMBER})
+                      </div>
+                      <p className="text-emerald-800">
+                        If WhatsApp did not open automatically, click the button to send your message.
+                      </p>
+                    </div>
+                    <a
+                      href={submittedWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Open WhatsApp Chat</span>
+                    </a>
+                  </div>
+                )}
+              </form>
+            </div>
+          </div>
+        </section>
+
         {/* Mandatory Google Auth Access Gate Callout */}
         <section id="access" className="scroll-mt-16 py-14 lg:py-20 border-t border-slate-200">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
@@ -959,8 +1525,8 @@ export function LandingPage({
 
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2.5 text-slate-700 font-semibold">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-2.5 text-slate-700 font-semibold">
             <span
               aria-hidden="true"
               className="w-6 h-6 rounded-md bg-[#8B1E5C] text-white text-[11px] font-bold inline-flex items-center justify-center"
@@ -971,7 +1537,9 @@ export function LandingPage({
             <span className="text-slate-300" aria-hidden="true">
               ·
             </span>
-            <span className="font-normal text-slate-500">Order & Payment Reconciliation CRM</span>
+            <span className="font-normal text-slate-500">
+              WhatsApp: {WHATSAPP_DISPLAY_NUMBER}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
